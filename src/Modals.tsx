@@ -198,7 +198,7 @@ export function Modal4({ event, onSave, onRemove, onClose }: ModalProps) {
             <>
               <Sub>Window starts on</Sub>
               <DayChips label="Window starts on" value={f.weekdays} onChange={set('weekdays')} />
-              {f.weekdays.length > 0 && Number.isFinite(f.daysAfter) && (
+              {f.weekdays.length > 0 && (!f.over24 || Number.isFinite(f.daysAfter)) && (
                 <Box sx={{ fontSize: 16 }}>{weeklySummary(f.weekdays, f.wAllDay ? '00:00' : f.wStart, weeklyLengthMs(f))}</Box>
               )}
             </>

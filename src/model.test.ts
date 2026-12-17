@@ -3,14 +3,24 @@
 // The DST cases need a zone that has DST; the dates below are New York's 2027 changes (14 Mar, 7 Nov).
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
-import { build3, build4, form3Default, form4Default } from './forms';
+import { build3, build4, form3Default, form4Default, type Form3, type Form4 } from './forms';
 import { addDays, monthWeeks, packLanes, parseDateStr, parseTimeStr, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
 const span = (a: Date, b: Date) => [a.toString(), b.toString()];
-const rec3 = () => ({ ...form3Default(), recurring: true });
-const rec4 = () => ({ ...form4Default(), recurring: true, pAllDay: false, pNoEnd: false });
+/** The frames' example values: the recurring cases below are written against them. They are not the defaults. */
+const rec3 = (): Form3 => ({
+  ...form3Default(), recurring: true,
+  oAllDay: false, oStartTime: '07:30', oNoEnd: false, oEndDate: '2026-12-27', oEndTime: '08:00',
+  unit: 'week', weekdays: [0, 3], pNoEnd: false, pEnd: '2026-12-27', wAllDay: false, wStart: '07:30', wEnd: '22:00',
+});
+const rec4 = (): Form4 => ({
+  ...form4Default(), recurring: true,
+  pAllDay: false, pStartTime: '07:30', pNoEnd: false, pEndDate: '2026-12-27', pEndTime: '08:00', repeat: '1 week',
+  fAllDay: false, fStartTime: '07:30', fEndDate: '2026-12-18', fEndTime: '08:00',
+  weekdays: [0, 3], wAllDay: false, wStart: '07:30', over24: true, daysAfter: 2, wEnd: '08:00',
+});
 
 describe('a new modal', () => {
   it('opens Not recurring, All day, No end date in both iterations: open from Wed 16 Dec 00:00 with no end', () => {
@@ -18,6 +28,21 @@ describe('a new modal', () => {
     const f4 = form4Default();
     expect([f3.recurring, f3.oAllDay, f3.oNoEnd, f4.recurring, f4.pAllDay, f4.pNoEnd]).toEqual([false, true, true, false, true, true]);
     for (const r of [build3(f3).recurrence, build4(f4).recurrence]) expect(r).toEqual({ kind: 'once', start: d(16), end: null });
+  });
+});
+
+describe('Recurring, as it first opens', () => {
+  it('is every day, all day, no end, in both iterations: one window from Wed 16 Dec on, with nothing else chosen', () => {
+    const f3 = { ...form3Default(), recurring: true };
+    const f4 = { ...form4Default(), recurring: true };
+    expect([f3.every, f3.unit, f3.weekdays, f3.wAllDay, f3.pNoEnd]).toEqual([1, 'day', [], true, true]);
+    expect([f4.repeat, f4.fAllDay, f4.fStartDate, f4.fEndDate, f4.weekdays, f4.wAllDay, f4.over24, f4.daysAfter, f4.pAllDay, f4.pNoEnd]).toEqual(['1 day', true, '2026-12-16', '2026-12-16', [], true, false, NaN, true, true]);
+    for (const r of [build3(f3).recurrence, build4(f4).recurrence]) expect(spans(r, d(14), d(28))).toEqual([span(d(16), d(28))]);
+  });
+  it('switched to weekly, Save asks for a day; Greater than 24-hour window on, it asks for Days after start', () => {
+    expect(build3({ ...form3Default(), recurring: true, unit: 'week' }).errors).toEqual(['Choose at least one day of the week.']);
+    expect(build4({ ...form4Default(), recurring: true, repeat: '1 week' }).errors).toEqual(['Choose at least one day for the window to start on.']);
+    expect(build4({ ...form4Default(), recurring: true, repeat: '1 week', weekdays: [2], over24: true }).errors).toEqual(['Days after start must be a whole number from 1 to 30.']);
   });
 });
 

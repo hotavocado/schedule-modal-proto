@@ -1,8 +1,13 @@
-// What each iteration's form holds, and the schedule it saves. A new modal opens Not recurring, All day, No end date: the
-// most collapsed state the frames show (Iteration 4's first Not recurring frame), only a start date. Every other value
-// is the frames' example (Wed 16 Dec 2026 07:30 to Sun 27 Dec 2026, Mon and Thu), so turning a control on shows it.
-// Validation returns the words the modal shows.
+// What each iteration's form holds, and the schedule it saves. Every default is the plainest state, never the frames'
+// example values (Mike, dm-alisse 177211): a new modal opens Not recurring, All day, No end date, so the only field is
+// a start date; Recurring opens every 1 day, All day, No end date (frame 4571:12897, "Available all day, every day."),
+// with Greater than 24-hour window off, Days after start empty and no weekdays chosen. Dates start on START, the day
+// the calendar opens on; a time a control reveals is 00:00 to 23:59 of that day. Validation returns the words the modal
+// shows.
 import { DAY_MS, addDays, atTime, clockLengthMs, dateStr, lengthOf, minutesOf, type DateStr, type Recurrence, type TimeStr } from './model';
+
+/** The day every default date is on: the day the calendar opens on (the frames' Wed 16 Dec 2026). */
+export const START: DateStr = '2026-12-16';
 
 // ---- Iteration 3: a recurring window is a start and end time, so it can never pass 24 hours -------------------------
 
@@ -29,10 +34,10 @@ export interface Form3 {
 
 export const form3Default = (): Form3 => ({
   recurring: false,
-  oAllDay: true, oStartDate: '2026-12-16', oStartTime: '07:30', oNoEnd: true, oEndDate: '2026-12-27', oEndTime: '08:00',
-  every: 1, unit: 'week', weekdays: [0, 3],
-  pNoEnd: false, pStart: '2026-12-16', pEnd: '2026-12-27',
-  wAllDay: false, wStart: '07:30', wEnd: '22:00',
+  oAllDay: true, oStartDate: START, oStartTime: '00:00', oNoEnd: true, oEndDate: START, oEndTime: '23:59',
+  every: 1, unit: 'day', weekdays: [],
+  pNoEnd: true, pStart: START, pEnd: START,
+  wAllDay: true, wStart: '00:00', wEnd: '23:59',
 });
 
 export function build3(f: Form3): { errors: string[]; recurrence: Recurrence | null } {
@@ -101,10 +106,11 @@ export interface Form4 {
 
 export const form4Default = (): Form4 => ({
   recurring: false,
-  pAllDay: true, pStartDate: '2026-12-16', pStartTime: '07:30', pNoEnd: true, pEndDate: '2026-12-27', pEndTime: '08:00',
-  repeat: '1 week',
-  fAllDay: false, fStartDate: '2026-12-16', fStartTime: '07:30', fEndDate: '2026-12-18', fEndTime: '08:00',
-  weekdays: [0, 3], wAllDay: false, wStart: '07:30', over24: true, daysAfter: 2, wEnd: '08:00',
+  pAllDay: true, pStartDate: START, pStartTime: '00:00', pNoEnd: true, pEndDate: START, pEndTime: '23:59',
+  repeat: '1 day',
+  fAllDay: true, fStartDate: START, fStartTime: '00:00', fEndDate: START, fEndTime: '23:59',
+  // Days after start stays empty until Greater than 24-hour window is turned on.
+  weekdays: [], wAllDay: true, wStart: '00:00', over24: false, daysAfter: NaN, wEnd: '23:59',
 });
 
 /** The most "Days after start" the field offers, and the most Save accepts. */

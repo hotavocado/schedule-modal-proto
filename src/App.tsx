@@ -7,12 +7,13 @@ import Edit from '@mui/icons-material/EditOutlined';
 import Delete from '@mui/icons-material/DeleteOutlined';
 import { Calendar, colorOf } from './Calendar';
 import { Modal3, Modal4 } from './Modals';
-import { describe, type ScheduleEvent } from './model';
+import { atTime, describe, type ScheduleEvent } from './model';
+import { START } from './forms';
 
 const KEY = 'schedule-modal-proto/events';
 const FIGMA = 'https://www.figma.com/design/NVP7wLyiN0U80HZI7w6UU0/Bugs-and-Fast-Follows?node-id=4540-62';
 /** The calendar opens on the frames' example start date (Wed 16 Dec 2026): its week, or its month. */
-const FIRST_DAY = new Date(2026, 11, 16);
+const FIRST_DAY = atTime(START);
 
 function load(): ScheduleEvent[] {
   try {
