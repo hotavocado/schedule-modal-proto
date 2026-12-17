@@ -1,0 +1,155 @@
+// The schedule each modal saves, and the availability windows it opens on the calendar.
+// Both iterations save the same shape; what differs is what their forms can express (see Modal3 and Modal4).
+
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+/** A calendar date, local time, as YYYY-MM-DD (what <input type="date"> holds). */
+export type DateStr = string;
+/** A time of day, as HH:MM (what <input type="time"> holds). */
+export type TimeStr = string;
+
+export type Recurrence =
+  /** One continuous window. `end` null: open with no end date. */
+  | { kind: 'once'; start: Date; end: Date | null }
+  /**
+   * A window of `lengthMs` that opens at each occurrence's `startTime`, inside the availability period. Occurrences
+   * are every `every` days, or every `every` weeks on `weekdays` (0 = Mon). `anchor` is the first occurrence's date.
+   */
+  | {
+      kind: 'recurring';
+      periodStart: Date;
+      periodEnd: Date | null;
+      every: number;
+      unit: 'day' | 'week';
+      weekdays: number[];
+      anchor: DateStr;
+      startTime: TimeStr;
+      lengthMs: number;
+    };
+
+export interface ScheduleEvent {
+  id: string;
+  activity: string;
+  submissionLimit: string;
+  /** Which modal made it. */
+  iteration: 3 | 4;
+  recurrence: Recurrence;
+  /** Whatever the modal's form held, so editing reopens it as it was saved. */
+  form: unknown;
+}
+
+export interface Span {
+  start: Date;
+  end: Date;
+}
+
+export const atTime = (date: DateStr, time: TimeStr = '00:00'): Date => {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  return new Date(y, m - 1, d, hh, mm);
+};
+export const minutesOf = (t: TimeStr) => {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+};
+export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
+export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+export const dateStr = (d: Date): DateStr =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Monday-based weekday: 0 = Mon ... 6 = Sun. */
+export const weekday = (d: Date) => (d.getDay() + 6) % 7;
+export const startOfWeek = (d: Date) => addDays(startOfDay(d), -weekday(d));
+
+/** A time window from start to end on the clock: an earlier (or equal) end is on the next day, so 1 min to 24 h. */
+export const clockLengthMs = (start: TimeStr, end: TimeStr) => {
+  let m = minutesOf(end) - minutesOf(start);
+  if (m <= 0) m += 24 * 60;
+  return m * 60 * 1000;
+};
+
+/** Merges spans that overlap or touch: overlapping windows stay continuously available. */
+export function merge(spans: Span[]): Span[] {
+  const s = [...spans].sort((a, b) => +a.start - +b.start);
+  const out: Span[] = [];
+  for (const x of s) {
+    const last = out.at(-1);
+    if (last && +x.start <= +last.end) {
+      if (+x.end > +last.end) last.end = x.end;
+    } else out.push({ start: x.start, end: x.end });
+  }
+  return out;
+}
+
+/** The windows a schedule opens between `from` and `to`, clipped to that range and merged. */
+export function windowsIn(r: Recurrence, from: Date, to: Date): Span[] {
+  const clip = (s: Span): Span | null => {
+    const start = new Date(Math.max(+s.start, +from));
+    const end = new Date(Math.min(+s.end, +to));
+    return +end > +start ? { start, end } : null;
+  };
+  if (r.kind === 'once') {
+    const s = clip({ start: r.start, end: r.end ?? to });
+    return s ? [s] : [];
+  }
+  const out: Span[] = [];
+  const periodEnd = r.periodEnd ?? to;
+  const anchor = atTime(r.anchor);
+  // Occurrences that can still be open at `from` started at most lengthMs before it.
+  const first = new Date(Math.max(+anchor, +startOfDay(new Date(+from - r.lengthMs - DAY_MS))));
+  for (let day = startOfDay(first); +day <= +to; day = addDays(day, 1)) {
+    if (!occurs(r, anchor, day)) continue;
+    const start = atTime(dateStr(day), r.startTime);
+    const w = { start, end: new Date(+start + r.lengthMs) };
+    // Recurring windows are limited to the availability period.
+    const inPeriod = { start: new Date(Math.max(+w.start, +r.periodStart)), end: new Date(Math.min(+w.end, +periodEnd)) };
+    if (+inPeriod.end <= +inPeriod.start) continue;
+    const c = clip(inPeriod);
+    if (c) out.push(c);
+  }
+  return merge(out);
+}
+
+function occurs(r: Extract<Recurrence, { kind: 'recurring' }>, anchor: Date, day: Date): boolean {
+  if (+day < +startOfDay(anchor)) return false;
+  if (r.unit === 'day') {
+    const n = Math.round((+startOfDay(day) - +startOfDay(anchor)) / DAY_MS);
+    return n % r.every === 0;
+  }
+  if (!r.weekdays.includes(weekday(day))) return false;
+  const weeks = Math.round((+startOfWeek(day) - +startOfWeek(anchor)) / (7 * DAY_MS));
+  return weeks % r.every === 0;
+}
+
+const fmtTime = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+export const fmtDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/^(\w+) /, '$1, ');
+export const fmtDateStr = (s: DateStr) => (s ? fmtDate(atTime(s)) : '');
+
+/** An end at midnight is the end of the day before ("through Sun, 27 Dec"); any other end is a date and a time. */
+const fmtEnd = (d: Date) => (d.getHours() === 0 && d.getMinutes() === 0 ? `end of ${fmtDate(addDays(d, -1))}` : `${fmtDate(d)} ${fmtTime(d)}`);
+const fmtStart = (d: Date) => (d.getHours() === 0 && d.getMinutes() === 0 ? fmtDate(d) : `${fmtDate(d)} ${fmtTime(d)}`);
+
+/** One line a reader can check the calendar against. */
+export function describe(r: Recurrence): string {
+  if (r.kind === 'once') return `Once: ${fmtStart(r.start)} → ${r.end ? fmtEnd(r.end) : 'no end date'}`;
+  const hours = r.lengthMs / 3_600_000;
+  const len = hours % 24 === 0 ? `${hours / 24} day${hours === 24 ? '' : 's'}` : `${+hours.toFixed(2)} h`;
+  const every = r.unit === 'day' ? `every ${r.every === 1 ? 'day' : `${r.every} days`}` : `every ${r.every === 1 ? 'week' : `${r.every} weeks`} on ${r.weekdays.map((d) => WEEKDAYS[d]).join(', ')}`;
+  return `${every}, from ${r.startTime} for ${len}; ${fmtStart(r.periodStart)} → ${r.periodEnd ? fmtEnd(r.periodEnd) : 'no end date'}`;
+}
+
+/** "Mon 07:30–Wed 08:00; Thu 07:30–Sat 08:00": each selected day's window, as Iteration 4's weekly summary reads. */
+export function weeklySummary(weekdays: number[], startTime: TimeStr, lengthMs: number): string {
+  const startMin = minutesOf(startTime);
+  return [...weekdays]
+    .sort((a, b) => a - b)
+    .map((d) => {
+      const endMin = startMin + lengthMs / 60_000;
+      const endDay = (d + Math.floor(endMin / (24 * 60))) % 7;
+      const em = ((endMin % (24 * 60)) + 24 * 60) % (24 * 60);
+      const end = `${String(Math.floor(em / 60)).padStart(2, '0')}:${String(em % 60).padStart(2, '0')}`;
+      return endDay === d && lengthMs < DAY_MS ? `${WEEKDAYS[d]} ${startTime}–${end}` : `${WEEKDAYS[d]} ${startTime}–${WEEKDAYS[endDay]} ${end}`;
+    })
+    .join('; ');
+}

@@ -1,0 +1,20 @@
+/*
+ * Moderat, the Curious design system's typeface, as the live MERIT builder serves it (GitHub Pages sends
+ * access-control-allow-origin: *). The font files are licensed, so this public repo links to them and does not copy them.
+ * The names are content hashes from the builder's build, which change only if the font files do. Without them the page
+ * falls back to the system sans.
+ */
+@font-face {
+  font-family: 'Moderat';
+  src: url('https://childmindinstitute.github.io/merit-js/assets/Moderat-Regular-BbHSAK8p.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Moderat';
+  src: url('https://childmindinstitute.github.io/merit-js/assets/Moderat-Bold-CGG73VsF.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
