@@ -6,8 +6,8 @@ iterations for M2-11276 (future assessments that stay open for more than 24 hour
 **Live:** https://hotavocado.github.io/schedule-modal-proto/
 
 Pick **Iteration 3** or **Iteration 4**, click **Create schedule**, fill the Availability tab and **Save**. The
-schedule's availability windows appear on the preview week below. Use the arrows to move between weeks, and click
-a window or a schedule's pencil to edit it. Schedules are kept in your browser only.
+schedule's availability windows appear on the calendar below, by **Week** or by **Month**. Use the arrows to move
+between weeks or months, and click a window or a schedule's pencil to edit it. Schedules are kept in your browser only.
 
 ## The two iterations
 
@@ -33,7 +33,7 @@ The example values are the ones the frames use: Wed 16 Dec 2026 to Sun 27 Dec 20
   `src/theme/colors.scss` (colour tokens) are copied from ChildMindInstitute/merit-js `apps/builder/src/styles` at
   19b0e0c. The Moderat font loads from the live builder and is not copied here, because it is licensed. Without it
   the page falls back to the system font.
-- The calendar is not in the frames; it is the prototype's own week view.
+- The calendar is not in the frames; its week and month views are the prototype's own.
 
 ## Develop
 

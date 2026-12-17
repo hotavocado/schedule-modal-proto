@@ -7,12 +7,12 @@ import Edit from '@mui/icons-material/EditOutlined';
 import Delete from '@mui/icons-material/DeleteOutlined';
 import { Calendar, colorOf } from './Calendar';
 import { Modal3, Modal4 } from './Modals';
-import { describe, startOfWeek, type ScheduleEvent } from './model';
+import { describe, type ScheduleEvent } from './model';
 
 const KEY = 'schedule-modal-proto/events';
 const FIGMA = 'https://www.figma.com/design/NVP7wLyiN0U80HZI7w6UU0/Bugs-and-Fast-Follows?node-id=4540-62';
-/** The week the frames' example dates fall in (Wed 16 Dec 2026). */
-const FIRST_WEEK = startOfWeek(new Date(2026, 11, 16));
+/** The calendar opens on the frames' example start date (Wed 16 Dec 2026): its week, or its month. */
+const FIRST_DAY = new Date(2026, 11, 16);
 
 function load(): ScheduleEvent[] {
   try {
@@ -33,7 +33,7 @@ function load(): ScheduleEvent[] {
 export default function App() {
   const [iteration, setIteration] = useState<3 | 4>(4);
   const [events, setEvents] = useState<ScheduleEvent[]>(load);
-  const [week, setWeek] = useState(FIRST_WEEK);
+  const [day, setDay] = useState(FIRST_DAY);
   /** The modal open now: a new schedule in the chosen iteration, or an existing one in the iteration that made it. */
   const [open, setOpen] = useState<{ iteration: 3 | 4; event: ScheduleEvent | null } | null>(null);
 
@@ -62,7 +62,7 @@ export default function App() {
         <Typography sx={{ color: 'var(--color-on-surface-variant)', maxWidth: 820 }}>
           A prototype of the Curious Admin "Create Activity Schedule" modal from M2-11276 (Future assessments over 24 hours).
           Iteration 3 caps a recurring window at 24 hours: it is a start time and an end time, and an earlier end is the next day.
-          Iteration 4 lets a recurring window run for days. Choose one, create a schedule, and Save puts its windows on the week below.{' '}
+          Iteration 4 lets a recurring window run for days. Choose one, create a schedule, and Save puts its windows on the calendar below, by week or by month.{' '}
           <Link href={FIGMA} target="_blank" rel="noopener">Figma frames</Link>.
         </Typography>
       </Box>
@@ -102,7 +102,7 @@ export default function App() {
         </Box>
       )}
 
-      <Calendar week={week} onWeek={setWeek} events={events} onOpen={(e) => setOpen({ iteration: e.iteration, event: e })} />
+      <Calendar day={day} onDay={setDay} events={events} onOpen={(e) => setOpen({ iteration: e.iteration, event: e })} />
 
       {open && <Modal key={open.event?.id ?? `new-${open.iteration}`} event={open.event} onSave={save} onRemove={remove} onClose={() => setOpen(null)} />}
     </Box>

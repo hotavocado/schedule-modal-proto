@@ -133,6 +133,32 @@ export function splitByDay(w: Span, days: Date[]): { day: number; from: number; 
   });
 }
 
+/**
+ * Lanes for a month row: each item covers days `from` to `to` (inclusive) and gets the lowest lane free on all of
+ * them. Earlier items go first, and on the same day the longer one, so a multi-day bar sits above that day's labels.
+ */
+export function packLanes(items: { from: number; to: number }[]): number[] {
+  const order = items.map((_, i) => i).sort((a, b) => items[a].from - items[b].from || items[b].to - items[a].to);
+  const laneEnds: number[] = [];
+  const lanes: number[] = new Array(items.length);
+  for (const i of order) {
+    let l = laneEnds.findIndex((end) => end < items[i].from);
+    if (l < 0) l = laneEnds.length;
+    laneEnds[l] = items[i].to;
+    lanes[i] = l;
+  }
+  return lanes;
+}
+
+/** The Mon-Sun weeks a month's grid shows: from the week holding the 1st to the week holding its last day. */
+export function monthWeeks(month: Date): Date[] {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const out: Date[] = [];
+  for (let w = startOfWeek(first); +w <= +last; w = addDays(w, 7)) out.push(w);
+  return out;
+}
+
 function occurs(r: Extract<Recurrence, { kind: 'recurring' }>, anchor: Date, day: Date): boolean {
   if (+day < +startOfDay(anchor)) return false;
   if (r.unit === 'day') {

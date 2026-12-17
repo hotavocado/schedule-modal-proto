@@ -3,7 +3,7 @@
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
 import { build3, build4, form3Default, form4Default } from './forms';
-import { addDays, splitByDay, weeklySummary, windowsIn, type Recurrence } from './model';
+import { addDays, monthWeeks, packLanes, splitByDay, weeklySummary, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
@@ -83,5 +83,20 @@ describe('across a DST change and a week boundary', () => {
   it("a window that opened in the week before shows from Monday's midnight", () => {
     const r = build4({ ...form4Default(), weekdays: [6], wStart: '22:00', daysAfter: 2, wEnd: '22:00' }).recurrence!;
     expect(spans(r, d(21), d(28))).toEqual([span(d(21), d(22, 22))]);
+  });
+});
+
+describe('month view', () => {
+  it('December 2026 shows five Mon-Sun weeks, from Mon 30 Nov to the week of Thu 31 Dec', () => {
+    expect(monthWeeks(d(16)).map((w) => w.toDateString())).toEqual(['Mon Nov 30 2026', 'Mon Dec 07 2026', 'Mon Dec 14 2026', 'Mon Dec 21 2026', 'Mon Dec 28 2026']);
+  });
+  it('a month that starts on a Monday starts its grid there (February 2027: four weeks)', () => {
+    expect(monthWeeks(new Date(2027, 1, 10)).map((w) => w.toDateString())).toEqual(['Mon Feb 01 2027', 'Mon Feb 08 2027', 'Mon Feb 15 2027', 'Mon Feb 22 2027']);
+  });
+  it('lanes: a bar and the labels it overlaps never share a lane, and a free lane is reused', () => {
+    // Thu-Sat bar, a Thu label, a Mon label, a Sun label.
+    expect(packLanes([{ from: 3, to: 5 }, { from: 3, to: 3 }, { from: 0, to: 0 }, { from: 6, to: 6 }])).toEqual([0, 1, 0, 0]);
+    // Two bars that overlap on Wed: the second goes below.
+    expect(packLanes([{ from: 0, to: 2 }, { from: 2, to: 4 }])).toEqual([0, 1]);
   });
 });
