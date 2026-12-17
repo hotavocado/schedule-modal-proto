@@ -205,6 +205,18 @@ describe('month view', () => {
     expect([isAllDay(legacy, w), isAllDay(legacy, { start: d(22, 9), end: d(24) })]).toEqual([true, false]);
     for (const r of [build3({ ...rec3(), recurring: false, oAllDay: false }).recurrence!, build3({ ...rec3() }).recurrence!]) expect(r.allDay).toBe(false);
   });
+  it('every builder path keeps the toggle that governs its window, with the other toggles set the other way (codex sched-r2s P2)', () => {
+    for (const x of [true, false]) {
+      const paths: [string, Recurrence | null][] = [
+        ['Iteration 3, once', build3({ ...rec3(), recurring: false, oAllDay: x, wAllDay: !x }).recurrence],
+        ['Iteration 3, recurring', build3({ ...rec3(), wAllDay: x, oAllDay: !x }).recurrence],
+        ['Iteration 4, once', build4({ ...rec4(), recurring: false, pAllDay: x, fAllDay: !x, wAllDay: !x }).recurrence],
+        ['Iteration 4, daily', build4({ ...rec4(), repeat: '1 day', pStartTime: '00:00', fAllDay: x, pAllDay: !x, wAllDay: !x }).recurrence],
+        ['Iteration 4, weekly', build4({ ...rec4(), wAllDay: x, pAllDay: !x, fAllDay: !x }).recurrence],
+      ];
+      expect(paths.map(([name, r]) => [name, r?.allDay])).toEqual(paths.map(([name]) => [name, x]));
+    }
+  });
   it('the Unit dropdown reads day(s) and week(s) while its values stay day and week (Mike, dm-alisse 178080; codex sched-r1s P2)', () => {
     expect(Object.keys(UNIT_LABELS)).toEqual(['day', 'week']);
     expect(['day', 'week'].map((o) => optionText(o, UNIT_LABELS))).toEqual(['day(s)', 'week(s)']);
