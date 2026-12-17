@@ -2,7 +2,7 @@
 // (M2-11276, file "Bugs and Fast Follows"). Each saves a ScheduleEvent through the shared Shell.
 import { useMemo, useState } from 'react';
 import { Box } from '@mui/material';
-import { build3, build4, form3Default, form4Default, nextDay, parseRepeat, REPEATS, weeklyLengthMs, type Form3, type Form4, type Repeat } from './forms';
+import { MAX_DAYS_AFTER, build3, build4, form3Default, form4Default, nextDay, parseRepeat, REPEATS, weeklyLengthMs, type Form3, type Form4, type Repeat } from './forms';
 import { ACTIVITIES, SUBMISSION_LIMITS, Shell } from './Shell';
 import { Card, DateField, DayChips, Helper, NumberField, Row, Segmented, SelectField, Sub, TimeField, Toggle } from './ui';
 import { weeklySummary, type ScheduleEvent } from './model';
@@ -179,9 +179,9 @@ export function Modal4({ event, onSave, onRemove, onClose }: ModalProps) {
           <Sub>Window ends</Sub>
           <Toggle label="Greater than 24-hour window" checked={f.over24} onChange={set('over24')} />
           {f.over24 ? (
-            f.wAllDay ? <NumberField label="Days after start" value={f.daysAfter} min={1} max={30} onChange={set('daysAfter')} /> : (
+            f.wAllDay ? <NumberField label="Days after start" value={f.daysAfter} min={1} max={MAX_DAYS_AFTER} onChange={set('daysAfter')} /> : (
               <Row>
-                <NumberField label="Days after start" value={f.daysAfter} min={1} max={30} onChange={set('daysAfter')} />
+                <NumberField label="Days after start" value={f.daysAfter} min={1} max={MAX_DAYS_AFTER} onChange={set('daysAfter')} />
                 <TimeField label="End time" value={f.wEnd} onChange={set('wEnd')} />
               </Row>
             )

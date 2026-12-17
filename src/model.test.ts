@@ -64,6 +64,13 @@ describe('Iteration 4', () => {
     expect(build4({ ...rec4(), daysAfter: 1, wEnd: '07:00' }).errors[0]).toMatch(/more than 24 hours/);
     expect(build4({ ...rec4(), daysAfter: 1, wEnd: '08:00' }).errors).toEqual([]);
   });
+  it('refuses each invalid weekly state with its own words', () => {
+    expect(build4({ ...rec4(), weekdays: [] }).errors).toEqual(['Choose at least one day for the window to start on.']);
+    for (const daysAfter of [NaN, 0, 1.5, 31]) expect(build4({ ...rec4(), daysAfter }).errors).toEqual(['Days after start must be a whole number from 1 to 30.']);
+    expect(build4({ ...rec4(), daysAfter: 30 }).errors).toEqual([]);
+    expect(build4({ ...rec4(), pEndDate: '2026-12-15' }).errors).toEqual(['Ends must be after Starts.']);
+    expect(build4({ ...rec4(), pAllDay: true, pEndDate: '2026-12-15' }).errors).toEqual(['End date must be on or after the start date.']);
+  });
   it('the first daily window must start inside the period', () => {
     expect(build4({ ...rec4(), repeat: '1 day', fStartDate: '2026-12-15', fEndDate: '2026-12-15', fEndTime: '09:00' }).errors).toEqual(['The first window must start inside the availability period.']);
   });

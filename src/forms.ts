@@ -107,6 +107,9 @@ export const form4Default = (): Form4 => ({
   weekdays: [0, 3], wAllDay: false, wStart: '07:30', over24: true, daysAfter: 2, wEnd: '08:00',
 });
 
+/** The most "Days after start" the field offers, and the most Save accepts. */
+export const MAX_DAYS_AFTER = 30;
+
 /** How long each weekly window lasts. */
 export function weeklyLengthMs(f: Form4): number {
   if (f.wAllDay) return (f.over24 ? f.daysAfter + 1 : 1) * DAY_MS;
@@ -135,7 +138,7 @@ export function build4(f: Form4): { errors: string[]; recurrence: Recurrence | n
     };
   }
   if (!f.weekdays.length) errors.push('Choose at least one day for the window to start on.');
-  if (f.over24 && (!Number.isInteger(f.daysAfter) || f.daysAfter < 1)) errors.push('Days after start must be a whole number, 1 or more.');
+  if (f.over24 && (!Number.isInteger(f.daysAfter) || f.daysAfter < 1 || f.daysAfter > MAX_DAYS_AFTER)) errors.push(`Days after start must be a whole number from 1 to ${MAX_DAYS_AFTER}.`);
   else if (f.over24 && !f.wAllDay && weeklyLengthMs(f) <= DAY_MS) {
     errors.push('With Greater than 24-hour window on, the window must end more than 24 hours after it starts: raise Days after start or the end time.');
   }
