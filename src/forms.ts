@@ -1,5 +1,7 @@
-// What each iteration's form holds, and the schedule it saves. Defaults are the values the Figma frames show
-// (Wed 16 Dec 2026 07:30 to Sun 27 Dec 2026, Mon and Thu). Validation returns the words the modal shows.
+// What each iteration's form holds, and the schedule it saves. A new modal opens Not recurring, All day, No end date: the
+// most collapsed state the frames show (Iteration 4's first Not recurring frame), only a start date. Every other value
+// is the frames' example (Wed 16 Dec 2026 07:30 to Sun 27 Dec 2026, Mon and Thu), so turning a control on shows it.
+// Validation returns the words the modal shows.
 import { DAY_MS, addDays, atTime, clockLengthMs, dateStr, minutesOf, wallMs, type DateStr, type Recurrence, type TimeStr } from './model';
 
 // ---- Iteration 3: a recurring window is a start and end time, so it can never pass 24 hours -------------------------
@@ -26,8 +28,8 @@ export interface Form3 {
 }
 
 export const form3Default = (): Form3 => ({
-  recurring: true,
-  oAllDay: false, oStartDate: '2026-12-16', oStartTime: '07:30', oNoEnd: false, oEndDate: '2026-12-27', oEndTime: '08:00',
+  recurring: false,
+  oAllDay: true, oStartDate: '2026-12-16', oStartTime: '07:30', oNoEnd: true, oEndDate: '2026-12-27', oEndTime: '08:00',
   every: 1, unit: 'week', weekdays: [0, 3],
   pNoEnd: false, pStart: '2026-12-16', pEnd: '2026-12-27',
   wAllDay: false, wStart: '07:30', wEnd: '22:00',
@@ -98,8 +100,8 @@ export interface Form4 {
 }
 
 export const form4Default = (): Form4 => ({
-  recurring: true,
-  pAllDay: false, pStartDate: '2026-12-16', pStartTime: '07:30', pNoEnd: false, pEndDate: '2026-12-27', pEndTime: '08:00',
+  recurring: false,
+  pAllDay: true, pStartDate: '2026-12-16', pStartTime: '07:30', pNoEnd: true, pEndDate: '2026-12-27', pEndTime: '08:00',
   repeat: '1 week',
   fAllDay: false, fStartDate: '2026-12-16', fStartTime: '07:30', fEndDate: '2026-12-18', fEndTime: '08:00',
   weekdays: [0, 3], wAllDay: false, wStart: '07:30', over24: true, daysAfter: 2, wEnd: '08:00',
