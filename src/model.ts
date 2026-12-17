@@ -199,18 +199,24 @@ function occurs(r: Extract<Recurrence, { kind: 'recurring' }>, anchor: Date, day
   return weeks % r.every === 0;
 }
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_WORDS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+/** A month typed as its three-letter abbreviation or its full name, any case; -1 for anything else. */
+const monthOf = (word: string) => {
+  const w = word.toLowerCase();
+  return MONTH_WORDS.findIndex((m) => m === w || m.slice(0, 3) === w);
+};
 /**
- * A date typed into a date field: the design's own "Wed, 16 Dec 2026" (the weekday is optional and not checked), or
- * 2026-12-16. Null when it is neither, or names a day the month does not have.
+ * A date typed into a date field: the design's own "Wed, 16 Dec 2026" (the weekday is optional and not checked; the
+ * month is its abbreviation or full name), or 2026-12-16 (two-digit month and day). Null when it is neither, or names
+ * a day the month does not have.
  */
 export function parseDateStr(text: string): DateStr | null {
   const t = text.trim();
   let y: number, m: number, d: number;
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
-  const named = /^(?:[a-z]+,?\s+)?(\d{1,2})\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})$/i.exec(t);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  const named = /^(?:[a-z]+,?\s+)?(\d{1,2})\s+([a-z]+),?\s+(\d{4})$/i.exec(t);
   if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (named && MONTHS.includes(named[2].toLowerCase())) [y, m, d] = [Number(named[3]), MONTHS.indexOf(named[2].toLowerCase()) + 1, Number(named[1])];
+  else if (named && monthOf(named[2]) >= 0) [y, m, d] = [Number(named[3]), monthOf(named[2]) + 1, Number(named[1])];
   else return null;
   const date = new Date(y, m - 1, d);
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? dateStr(date) : null;

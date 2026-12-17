@@ -142,7 +142,7 @@ describe('typed dates and times (where the browser has no picker)', () => {
     expect(parseDateStr('1 Mar 2027')).toBe('2027-03-01');
   });
   it('refuses what is not a date, and days the month does not have', () => {
-    for (const t of ['', 'tomorrow', '16/12/2026', '31 Feb 2027', '2027-02-29', '16 Foo 2026', '2026-13-01']) expect(parseDateStr(t)).toBeNull();
+    for (const t of ['', 'tomorrow', '16/12/2026', '31 Feb 2027', '2027-02-29', '16 Foo 2026', '2026-13-01', '2026-1-2', '2026-12-6', '16 Decade 2026', '16 Decemb 2026', '16 De 2026']) expect(parseDateStr(t)).toBeNull();
   });
   it('reads 24-hour times, ignoring "(Next day)", and refuses the rest', () => {
     expect(['07:45', '7:45', '23:59', '05:00 (Next day)', '00:00'].map(parseTimeStr)).toEqual(['07:45', '07:45', '23:59', '05:00', '00:00']);

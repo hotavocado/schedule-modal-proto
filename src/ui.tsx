@@ -109,7 +109,7 @@ export function SelectField({ label, value, options, onChange }: { label: string
 function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; value: string; onChange: (v: string) => void; error?: boolean }) {
   const field = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  /** What is being typed while the field has focus; null otherwise. */
+  /** What the user has typed and not yet committed; null until they type, so the field shows the design's text till then. */
   const [draft, setDraft] = useState<string | null>(null);
   const open = () => setAnchor(field.current);
   const commit = () => {
@@ -127,14 +127,16 @@ function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'da
         value={draft ?? shown}
         error={error}
         onClick={open}
-        onFocus={() => setDraft(kind === 'date' ? shown : value)}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.preventDefault(), commit());
           if (e.key === 'ArrowDown' && e.altKey) (e.preventDefault(), open());
-          // Escape drops what was typed and stays in the modal; with nothing changed it closes the modal as usual.
-          if (e.key === 'Escape' && draft !== null && draft !== (kind === 'date' ? shown : value)) (e.stopPropagation(), setDraft(null));
+          // Escape drops what was typed and stays in the modal; with nothing typed it closes the modal as usual.
+          if (e.key === 'Escape' && draft !== null) {
+            e.stopPropagation();
+            setDraft(null);
+          }
         }}
         sx={fieldSx}
         slotProps={{
@@ -146,7 +148,15 @@ function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'da
             endAdornment: (
               <InputAdornment position="end">
                 {/* Its own click only: the field's onClick would open the picker a second time. */}
-                <IconButton edge="end" aria-label={`Choose ${label.toLowerCase()}`} onClick={(e) => (e.stopPropagation(), open())} size="small">
+                <IconButton
+                  edge="end"
+                  aria-label={`Choose ${label.toLowerCase()}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    open();
+                  }}
+                  size="small"
+                >
                   {kind === 'date' ? <CalendarToday /> : <Schedule />}
                 </IconButton>
               </InputAdornment>
