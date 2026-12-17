@@ -1,11 +1,15 @@
 // The controls the Figma frames are made of, as MUI components under the builder's theme (src/theme): a two-way
 // segmented control, a switch, outlined fields (select, date, time, number) and day chips, on a light card.
 import { useRef, useState, type ReactNode } from 'react';
-import { Box, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
+import { Box, Button, FormControlLabel, IconButton, InputAdornment, MenuItem, Popover, Select, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import ChevronLeft from '@mui/icons-material/ChevronLeft';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import Check from '@mui/icons-material/Check';
 import CalendarToday from '@mui/icons-material/CalendarTodayOutlined';
 import Schedule from '@mui/icons-material/ScheduleOutlined';
-import { WEEKDAYS, fmtDateStr, parseDateStr, parseTimeStr, type DateStr, type TimeStr } from './model';
+import { WEEKDAYS, atTime, dateStr, fmtDate, fmtDateStr, parseDateStr, parseTimeStr, type DateStr, type TimeStr } from './model';
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -97,28 +101,17 @@ export function SelectField({ label, value, options, onChange }: { label: string
 
 /**
  * A date or time, always shown the way the frames show it ("Wed, 16 Dec 2026", "05:00 (Next day)"). A click on the field
- * or its icon opens the browser's own picker on a hidden native input, and what is picked comes back in that format.
- * Where the browser cannot open its picker from script, the field takes typing instead ("20 Dec 2026", "2026-12-20",
- * "07:45"), read on Enter or when it loses focus; anything it cannot read leaves the value as it was. Either way the
- * visible text never takes the browser's format.
+ * or its icon opens Curious Admin's picker (mindlogger-admin src/shared/components DatePicker and TimePicker: react-datepicker
+ * with the admin's styling, re-expressed here in our tokens): a calendar with Cancel and OK for a date, a list every 15
+ * minutes for a time. The field also takes typing ("20 Dec 2026", "2026-12-20", "07:45"), read on Enter or when it loses
+ * focus; anything it cannot read leaves the value as it was.
  */
-const CAN_SHOW_PICKER = typeof HTMLInputElement !== 'undefined' && 'showPicker' in HTMLInputElement.prototype;
-
 function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; value: string; onChange: (v: string) => void; error?: boolean }) {
-  const native = useRef<HTMLInputElement>(null);
-  const visible = useRef<HTMLInputElement>(null);
-  const [typing, setTyping] = useState(!CAN_SHOW_PICKER);
-  /** What is being typed, while the field has focus in typing mode; null otherwise. */
+  const field = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  /** What is being typed while the field has focus; null otherwise. */
   const [draft, setDraft] = useState<string | null>(null);
-  const open = () => {
-    if (typing) return visible.current?.focus();
-    try {
-      native.current?.showPicker();
-    } catch {
-      setTyping(true);
-      visible.current?.focus();
-    }
-  };
+  const open = () => setAnchor(field.current);
   const commit = () => {
     if (draft === null) return;
     const v = kind === 'date' ? parseDateStr(draft) : parseTimeStr(draft);
@@ -126,31 +119,33 @@ function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'da
     setDraft(null);
   };
   return (
-    <Box sx={{ position: 'relative' }}>
+    <>
       <TextField
         fullWidth
+        ref={field}
         label={label}
         value={draft ?? shown}
         error={error}
-        inputRef={visible}
-        onClick={typing ? undefined : open}
-        onFocus={() => typing && setDraft(kind === 'date' ? shown : value)}
-        onChange={(e) => typing && setDraft(e.target.value)}
+        onClick={open}
+        onFocus={() => setDraft(kind === 'date' ? shown : value)}
+        onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (typing) {
-            if (e.key === 'Enter') (e.preventDefault(), commit());
-            // Escape drops what was typed and stays in the modal; with nothing being typed it closes the modal as usual.
-            if (e.key === 'Escape' && draft !== null) (e.stopPropagation(), setDraft(null));
-          } else if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), open());
+          if (e.key === 'Enter') (e.preventDefault(), commit());
+          if (e.key === 'ArrowDown' && e.altKey) (e.preventDefault(), open());
+          // Escape drops what was typed and stays in the modal; with nothing changed it closes the modal as usual.
+          if (e.key === 'Escape' && draft !== null && draft !== (kind === 'date' ? shown : value)) (e.stopPropagation(), setDraft(null));
         }}
-        sx={{ ...fieldSx, '& input': { cursor: typing ? 'text' : 'pointer' } }}
+        sx={fieldSx}
         slotProps={{
-          htmlInput: typing ? { 'aria-description': kind === 'date' ? 'Type a date, for example 20 Dec 2026' : 'Type a time, for example 07:45' } : { readOnly: true, 'aria-haspopup': 'dialog' },
+          htmlInput: {
+            'aria-haspopup': 'dialog',
+            'aria-description': `${kind === 'date' ? 'Type a date, for example 20 Dec 2026' : 'Type a time, for example 07:45'}, or press Alt+Down to choose one`,
+          },
           input: {
             endAdornment: (
               <InputAdornment position="end">
-                {/* Its own click only: bubbling to the field would open the picker a second time, which throws. */}
+                {/* Its own click only: the field's onClick would open the picker a second time. */}
                 <IconButton edge="end" aria-label={`Choose ${label.toLowerCase()}`} onClick={(e) => (e.stopPropagation(), open())} size="small">
                   {kind === 'date' ? <CalendarToday /> : <Schedule />}
                 </IconButton>
@@ -159,18 +154,139 @@ function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'da
           },
         }}
       />
-      <input
-        ref={native}
-        type={kind}
-        tabIndex={-1}
-        aria-hidden="true"
-        value={value}
-        onChange={(e) => e.target.value && onChange(e.target.value)}
-        style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none', border: 0, padding: 0 }}
-      />
-    </Box>
+      {anchor && kind === 'date' && <DatePopover anchor={anchor} value={value} onCommit={onChange} onClose={() => setAnchor(null)} />}
+      {anchor && kind === 'time' && <TimePopover anchor={anchor} value={value} onCommit={onChange} onClose={() => setAnchor(null)} />}
+    </>
   );
 }
+
+/** The admin's popover paper: surface-2, its light2 shadow. */
+const popoverPaper = { bgcolor: 'var(--color-surface-2)', boxShadow: '0px 3px 6px 0px rgba(0, 0, 0, 0.16), 0px 3px 6px 0px rgba(0, 0, 0, 0.23)', backgroundImage: 'none' };
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * The admin's date picker: "Select date" over the date chosen so far, a month with single-letter weekday names, and
+ * Cancel / OK. A day click only moves the choice; OK, or a click outside, keeps it; Cancel or Escape drops it.
+ */
+function DatePopover({ anchor, value, onCommit, onClose }: { anchor: HTMLElement; value: DateStr; onCommit: (v: DateStr) => void; onClose: () => void }) {
+  const [pending, setPending] = useState(() => atTime(value));
+  const keep = () => (onCommit(dateStr(pending)), onClose());
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: thisYear + 10 - 2019 + 1 }, (_, i) => 2019 + i);
+  return (
+    <Popover
+      open
+      anchorEl={anchor}
+      onClose={(_, reason) => (reason === 'escapeKeyDown' ? onClose() : keep())}
+      anchorOrigin={{ vertical: 'center', horizontal: 'center' }}
+      transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      slotProps={{ paper: { 'aria-label': 'Select date', sx: { ...popoverPaper, borderRadius: '30px', ...calendarSx } } as object }}
+    >
+      <Box sx={{ borderBottom: '1px solid var(--color-outline-variant)', px: 3, pt: 2, pb: 1.5 }}>
+        <Typography sx={{ fontSize: 14, lineHeight: '20px', letterSpacing: '0.1px', color: 'var(--color-on-surface-variant)' }}>Select date</Typography>
+        <Typography sx={{ fontSize: 24, lineHeight: '32px' }}>{fmtDate(pending)}</Typography>
+      </Box>
+      <DatePicker
+        inline
+        selected={pending}
+        onChange={(d: Date | null) => d && setPending(d)}
+        formatWeekDay={(name: string) => name[0]}
+        renderCustomHeader={({ monthDate, decreaseMonth, increaseMonth, changeYear }) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, py: 1, color: 'var(--color-on-surface-variant)' }}>
+            <Box sx={{ mr: 0.5, fontSize: 16 }}>{MONTH_NAMES[monthDate.getMonth()]}</Box>
+            <Select
+              variant="standard"
+              disableUnderline
+              value={monthDate.getFullYear()}
+              onChange={(e) => changeYear(Number(e.target.value))}
+              inputProps={{ 'aria-label': 'Year' }}
+              sx={{ fontSize: 16, color: 'inherit', '& .MuiSelect-select': { py: 0 } }}
+            >
+              {years.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+            </Select>
+            <Box sx={{ ml: 'auto', mr: -1, display: 'flex' }}>
+              <IconButton aria-label="Previous month" onClick={decreaseMonth} sx={navSx}><ChevronLeft /></IconButton>
+              <IconButton aria-label="Next month" onClick={increaseMonth} sx={navSx}><ChevronRight /></IconButton>
+            </Box>
+          </Box>
+        )}
+      />
+      <Box sx={{ px: 1.5, pt: 0.25, pb: 2, textAlign: 'right' }}>
+        <Button variant="text" onClick={onClose} sx={{ textTransform: 'none', fontWeight: 400, minWidth: 100, mr: 0.75 }}>Cancel</Button>
+        <Button variant="text" onClick={keep} sx={{ textTransform: 'uppercase', fontWeight: 700, minWidth: 100 }}>OK</Button>
+      </Box>
+    </Popover>
+  );
+}
+
+const navSx = { width: 40, height: 40, color: 'var(--color-on-surface-variant)', '&:hover': { color: 'var(--color-primary)' } };
+
+/** The admin's calendar styles (DatePicker.styles.ts StyledPopover), its rem values at its 10px root. */
+const calendarSx = {
+  '& .react-datepicker': {
+    fontSize: 14, lineHeight: '20px', letterSpacing: '0.25px', fontFamily: 'inherit', bgcolor: 'transparent', border: 'none', borderRadius: 0, px: 1.5, color: 'var(--color-on-surface)',
+  },
+  '& .react-datepicker__header': { bgcolor: 'transparent', borderBottom: 'none', p: 0 },
+  '& .react-datepicker__day-names, & .react-datepicker__week': { display: 'flex' },
+  '& .react-datepicker__day-names': { mb: 1 },
+  '& .react-datepicker__day-name': { width: 40, m: 0, color: 'var(--color-outline)' },
+  '& .react-datepicker__month': { m: 0 },
+  '& .react-datepicker__day': {
+    width: 40, height: 40, display: 'flex', justifyContent: 'center', alignItems: 'center', borderRadius: '50%', m: '4px 0', color: 'var(--color-on-surface)',
+    '&:hover': { bgcolor: 'var(--state-layer-on-surface-008)', borderRadius: '50%' },
+  },
+  '& .react-datepicker__day--keyboard-selected': { bgcolor: 'transparent' },
+  '& .react-datepicker__day--today:not(.react-datepicker__day--selected):not(.react-datepicker__day--outside-month)': {
+    border: '1px solid var(--color-primary)', fontWeight: 400, color: 'var(--color-primary)',
+  },
+  '& .react-datepicker__day--selected, & .react-datepicker__day--selected:hover': {
+    borderRadius: '50%', bgcolor: 'var(--color-primary)', fontWeight: 700, color: 'var(--color-on-primary)',
+  },
+  '& .react-datepicker__day--outside-month': { bgcolor: 'transparent', color: 'transparent', pointerEvents: 'none' },
+};
+
+/** The admin's time picker: every 15 minutes, in a list under the field; a click picks and closes. */
+function TimePopover({ anchor, value, onCommit, onClose }: { anchor: HTMLElement; value: TimeStr; onCommit: (v: TimeStr) => void; onClose: () => void }) {
+  const selected = atTime('2000-01-01', value);
+  return (
+    <Popover
+      open
+      anchorEl={anchor}
+      onClose={onClose}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+      slotProps={{ paper: { 'aria-label': 'Select time', sx: { ...popoverPaper, borderRadius: '12px', mt: '2px', width: anchor.offsetWidth, ...timeSx } } as object }}
+    >
+      <DatePicker
+        inline
+        selected={selected}
+        showTimeSelect
+        showTimeSelectOnly
+        timeIntervals={15}
+        timeFormat="HH:mm"
+        onChange={(d: Date | null) => d && (onCommit(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`), onClose())}
+      />
+    </Popover>
+  );
+}
+
+/** The admin's time list styles (TimePicker.styles.ts StyledTimePickerWrapper). */
+const timeSx = {
+  '& .react-datepicker': { width: '100%', border: 'none', borderRadius: '12px', bgcolor: 'transparent', fontFamily: 'inherit' },
+  '& .react-datepicker__header--time': { display: 'none' },
+  '& .react-datepicker__time-container': { float: 'none', width: 'auto', border: 'none' },
+  '& .react-datepicker__time-container .react-datepicker__time': { bgcolor: 'transparent', borderRadius: '12px' },
+  '& .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box': { width: 'auto', minWidth: 120, m: 0, p: '8px 2px 8px 0' },
+  '& .react-datepicker__time-list': { p: '0 2px 0 4px !important', boxSizing: 'border-box', overflowY: 'auto', height: '240px !important' },
+  '& li.react-datepicker__time-list-item': {
+    display: 'flex', alignItems: 'center', justifyContent: 'start', height: 'auto !important', p: '10px 16px !important', fontSize: 16, lineHeight: '24px',
+    color: 'var(--color-on-surface)', borderRadius: '4px',
+    '&:hover': { bgcolor: 'color-mix(in srgb, var(--color-on-secondary-container) 8%, transparent) !important' },
+  },
+  '& li.react-datepicker__time-list-item--selected, & li.react-datepicker__time-list-item--selected:hover': {
+    bgcolor: 'var(--color-primary-container) !important', color: 'var(--color-on-surface) !important', fontWeight: '400 !important',
+  },
+};
 
 export const DateField = ({ label, value, onChange, error }: { label: string; value: DateStr; onChange: (v: DateStr) => void; error?: boolean }) => (
   <PickerField kind="date" label={label} shown={fmtDateStr(value)} value={value} onChange={onChange} error={error} />
