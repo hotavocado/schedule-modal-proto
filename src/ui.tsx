@@ -1,5 +1,5 @@
 // The controls the Figma frames are made of, as MUI components under the builder's theme (src/theme): a two-way
-// segmented control, a switch, outlined fields (select, date, time, number) and day chips, on a grey card.
+// segmented control, a switch, outlined fields (select, date, time, number) and day chips, on a light card.
 import { useRef, useState, type ReactNode } from 'react';
 import { Box, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import Check from '@mui/icons-material/Check';
@@ -9,7 +9,7 @@ import { WEEKDAYS, fmtDateStr, type DateStr, type TimeStr } from './model';
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <Box component="section" sx={{ bgcolor: 'var(--color-surface-2)', borderRadius: '16px', p: 2, display: 'grid', gap: 2 }}>
+    <Box component="section" sx={{ bgcolor: 'var(--color-surface)', borderRadius: '16px', p: 2, display: 'grid', gap: 2 }}>
       {title && <Typography component="h3" sx={{ fontSize: 18 }}>{title}</Typography>}
       {children}
     </Box>

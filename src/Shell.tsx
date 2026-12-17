@@ -56,23 +56,24 @@ export function Shell({ iteration, editing, activity, submissionLimit, onActivit
       <Tabs value={tab} onChange={(_, v) => setTab(v)} centered sx={{ mt: 2, borderBottom: '1px solid var(--color-outline-variant)' }}>
         {TABS.map((t) => <Tab key={t} value={t} label={t} id={`tab-${t}`} aria-controls="schedule-tabpanel" />)}
       </Tabs>
-      <Box sx={{ px: 4, pt: 3, pb: 3, display: 'grid', gap: 3 }}>
-        <Box role="tabpanel" id="schedule-tabpanel" aria-labelledby={`tab-${tab}`} sx={{ display: 'grid', gap: 3 }}>
-          {tab === 'Availability' ? (
-            <>
-              {children}
-              <Card>
-                <Lead>While the activity is available, the user can submit it:</Lead>
-                <SelectField label="Submission limit" value={submissionLimit} options={SUBMISSION_LIMITS} onChange={onSubmissionLimit} />
-              </Card>
-            </>
-          ) : (
+      {/* The frames' colour scheme (4571:12897): light cards on a grey section under the tabs; Save sits below it on the dialog. */}
+      <Box role="tabpanel" id="schedule-tabpanel" aria-labelledby={`tab-${tab}`} sx={{ bgcolor: 'var(--color-surface-1)', px: 4, py: 3, display: 'grid', gap: 3 }}>
+        {tab === 'Availability' ? (
+          <>
+            {children}
             <Card>
-              <Lead>{tab} is not in this prototype.</Lead>
-              <Helper>The Figma frames design only the Availability tab.</Helper>
+              <Lead>While the activity is available, the user can submit it:</Lead>
+              <SelectField label="Submission limit" value={submissionLimit} options={SUBMISSION_LIMITS} onChange={onSubmissionLimit} />
             </Card>
-          )}
-        </Box>
+          </>
+        ) : (
+          <Card>
+            <Lead>{tab} is not in this prototype.</Lead>
+            <Helper>The Figma frames design only the Availability tab.</Helper>
+          </Card>
+        )}
+      </Box>
+      <Box sx={{ px: 4, py: 3, display: 'grid', gap: 3 }}>
         {tried && errors.length > 0 && (
           <Box role="alert" sx={{ bgcolor: 'var(--color-error-container)', color: 'var(--color-on-error-container)', borderRadius: '12px', px: 2, py: 1.5, display: 'grid', gap: 0.5 }}>
             {errors.map((e) => <Typography key={e} sx={{ fontSize: 15 }}>{e}</Typography>)}
