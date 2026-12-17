@@ -2,7 +2,7 @@
 // most collapsed state the frames show (Iteration 4's first Not recurring frame), only a start date. Every other value
 // is the frames' example (Wed 16 Dec 2026 07:30 to Sun 27 Dec 2026, Mon and Thu), so turning a control on shows it.
 // Validation returns the words the modal shows.
-import { DAY_MS, addDays, atTime, clockLengthMs, dateStr, minutesOf, wallMs, type DateStr, type Recurrence, type TimeStr } from './model';
+import { DAY_MS, addDays, atTime, clockLengthMs, dateStr, lengthOf, minutesOf, type DateStr, type Recurrence, type TimeStr } from './model';
 
 // ---- Iteration 3: a recurring window is a start and end time, so it can never pass 24 hours -------------------------
 
@@ -124,13 +124,14 @@ export function build4(f: Form4): { errors: string[]; recurrence: Recurrence | n
   const { every, unit } = parseRepeat(f.repeat);
   if (unit === 'day') {
     const fStart = atTime(f.fStartDate, f.fAllDay ? '00:00' : f.fStartTime);
-    const fEnd = f.fAllDay ? addDays(atTime(f.fEndDate), 1) : atTime(f.fEndDate, f.fEndTime);
-    if (+fEnd <= +fStart) errors.push(f.fAllDay ? 'The first window must end on or after the day it starts.' : 'The first window must end after it starts.');
+    // All day runs to the end of the end date.
+    const lengthMs = f.fAllDay ? lengthOf(f.fStartDate, '00:00', f.fEndDate, '00:00') + DAY_MS : lengthOf(f.fStartDate, f.fStartTime, f.fEndDate, f.fEndTime);
+    if (lengthMs <= 0) errors.push(f.fAllDay ? 'The first window must end on or after the day it starts.' : 'The first window must end after it starts.');
     if (+fStart < +start || (end && +fStart >= +end)) errors.push('The first window must start inside the availability period.');
     if (errors.length) return { errors, recurrence: null };
     return {
       errors,
-      recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: [], anchor: f.fStartDate, startTime: f.fAllDay ? '00:00' : f.fStartTime, lengthMs: wallMs(fStart, fEnd) },
+      recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: [], anchor: f.fStartDate, startTime: f.fAllDay ? '00:00' : f.fStartTime, lengthMs },
     };
   }
   if (!f.weekdays.length) errors.push('Choose at least one day for the window to start on.');

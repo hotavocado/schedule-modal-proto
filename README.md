@@ -45,3 +45,10 @@ npm run build
 ```
 
 Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`).
+
+## Scope
+
+This is a prototype for comparing two designs, not production code. The tests cover the window rules and the
+calendar's arithmetic (`src/model.test.ts`: both iterations' rules, the defaults, DST changes in New York, week and
+month layout). They do not cover the components, `localStorage`, edit and remove, or keyboard and screen-reader
+behaviour; those were checked by hand in Chrome.

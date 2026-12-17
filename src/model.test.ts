@@ -83,6 +83,11 @@ describe('across a DST change and a week boundary', () => {
     const r = build4({ ...rec4(), repeat: '3 days', pStartDate: '2027-11-06', pEndDate: '2027-11-12', fStartDate: '2027-11-06', fEndDate: '2027-11-07' }).recurrence!;
     expect(spans(r, m(11, 6), m(11, 13))).toEqual([span(m(11, 6, 7, 30), m(11, 7, 8)), span(m(11, 9, 7, 30), m(11, 10, 8)), span(m(11, 12, 7, 30), m(11, 12, 8))]);
   });
+  it('a first window ending in the skipped spring-forward hour keeps the length typed (01:30 to 02:30 is 1 h)', () => {
+    const r = build4({ ...rec4(), repeat: '1 day', pStartDate: '2027-03-14', pStartTime: '00:00', pEndDate: '2027-03-17', fStartDate: '2027-03-14', fStartTime: '01:30', fEndDate: '2027-03-14', fEndTime: '02:30' }).recurrence!;
+    expect(r.kind === 'recurring' && r.lengthMs).toBe(3_600_000);
+    expect(spans(r, m(3, 15), m(3, 16))).toEqual([span(m(3, 15, 1, 30), m(3, 15, 2, 30))]);
+  });
   it('the calendar cuts a window at each local midnight, and reads hours off the clock on a DST day', () => {
     const days = [0, 1, 2].map((i) => addDays(m(3, 13), i));
     expect(splitByDay({ start: m(3, 13, 22), end: m(3, 15, 2) }, days)).toEqual([

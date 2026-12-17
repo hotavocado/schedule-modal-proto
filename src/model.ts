@@ -65,6 +65,18 @@ export const addWall = (d: Date, ms: number) => {
 };
 /** How far apart two local times are on the clock. */
 export const wallMs = (a: Date, b: Date) => wall(b) - wall(a);
+/**
+ * How long a window the form names is, on the clock, read straight from its date and time strings. Never measure a
+ * length from Dates: a time in a skipped DST hour has already been moved by the time it is a Date.
+ */
+export const lengthOf = (startDate: DateStr, startTime: TimeStr, endDate: DateStr, endTime: TimeStr) => {
+  const at = (date: DateStr, time: TimeStr) => {
+    const [y, m, d] = date.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    return Date.UTC(y, m - 1, d, hh, mm);
+  };
+  return at(endDate, endTime) - at(startDate, startTime);
+};
 export const dateStr = (d: Date): DateStr =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Monday-based weekday: 0 = Mon ... 6 = Sun. */
