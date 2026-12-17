@@ -199,6 +199,29 @@ function occurs(r: Extract<Recurrence, { kind: 'recurring' }>, anchor: Date, day
   return weeks % r.every === 0;
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/**
+ * A date typed into a date field: the design's own "Wed, 16 Dec 2026" (the weekday is optional and not checked), or
+ * 2026-12-16. Null when it is neither, or names a day the month does not have.
+ */
+export function parseDateStr(text: string): DateStr | null {
+  const t = text.trim();
+  let y: number, m: number, d: number;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const named = /^(?:[a-z]+,?\s+)?(\d{1,2})\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})$/i.exec(t);
+  if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else if (named && MONTHS.includes(named[2].toLowerCase())) [y, m, d] = [Number(named[3]), MONTHS.indexOf(named[2].toLowerCase()) + 1, Number(named[1])];
+  else return null;
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? dateStr(date) : null;
+}
+/** A time typed into a time field: 24-hour HH:MM (one-digit hours too), with the design's "(Next day)" ignored. */
+export function parseTimeStr(text: string): TimeStr | null {
+  const hm = /^(\d{1,2}):(\d{2})(?:\s*\(next day\))?$/i.exec(text.trim());
+  if (!hm || Number(hm[1]) > 23 || Number(hm[2]) > 59) return null;
+  return `${hm[1].padStart(2, '0')}:${hm[2]}`;
+}
+
 const fmtTime = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/^(\w+) /, '$1, ');

@@ -5,7 +5,7 @@ import { Box, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, Te
 import Check from '@mui/icons-material/Check';
 import CalendarToday from '@mui/icons-material/CalendarTodayOutlined';
 import Schedule from '@mui/icons-material/ScheduleOutlined';
-import { WEEKDAYS, fmtDateStr, type DateStr, type TimeStr } from './model';
+import { WEEKDAYS, fmtDateStr, parseDateStr, parseTimeStr, type DateStr, type TimeStr } from './model';
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -96,53 +96,62 @@ export function SelectField({ label, value, options, onChange }: { label: string
 }
 
 /**
- * A date or time shown the way the frames show it ("Wed, 16 Dec 2026", "05:00 (Next day)"), with the browser's own
- * picker underneath: a click on the field or its icon opens it. Where the browser cannot open its picker from script,
- * the field becomes the plain native input, so it can still be typed into and read by a screen reader.
+ * A date or time, always shown the way the frames show it ("Wed, 16 Dec 2026", "05:00 (Next day)"). A click on the field
+ * or its icon opens the browser's own picker on a hidden native input, and what is picked comes back in that format.
+ * Where the browser cannot open its picker from script, the field takes typing instead ("20 Dec 2026", "2026-12-20",
+ * "07:45"), read on Enter or when it loses focus; anything it cannot read leaves the value as it was. Either way the
+ * visible text never takes the browser's format.
  */
 const CAN_SHOW_PICKER = typeof HTMLInputElement !== 'undefined' && 'showPicker' in HTMLInputElement.prototype;
 
-function PickerField({ kind, label, shown, suffix, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; suffix?: string; value: string; onChange: (v: string) => void; error?: boolean }) {
+function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; value: string; onChange: (v: string) => void; error?: boolean }) {
   const native = useRef<HTMLInputElement>(null);
-  const [plain, setPlain] = useState(!CAN_SHOW_PICKER);
+  const visible = useRef<HTMLInputElement>(null);
+  const [typing, setTyping] = useState(!CAN_SHOW_PICKER);
+  /** What is being typed, while the field has focus in typing mode; null otherwise. */
+  const [draft, setDraft] = useState<string | null>(null);
   const open = () => {
+    if (typing) return visible.current?.focus();
     try {
       native.current?.showPicker();
     } catch {
-      setPlain(true);
+      setTyping(true);
+      visible.current?.focus();
     }
   };
-  if (plain) {
-    return (
-      <TextField
-        fullWidth
-        type={kind}
-        label={label}
-        value={value}
-        error={error}
-        helperText={suffix}
-        onChange={(e) => e.target.value && onChange(e.target.value)}
-        sx={fieldSx}
-        slotProps={{ inputLabel: { shrink: true } }}
-      />
-    );
-  }
+  const commit = () => {
+    if (draft === null) return;
+    const v = kind === 'date' ? parseDateStr(draft) : parseTimeStr(draft);
+    if (v) onChange(v);
+    setDraft(null);
+  };
   return (
     <Box sx={{ position: 'relative' }}>
       <TextField
         fullWidth
         label={label}
-        value={shown}
+        value={draft ?? shown}
         error={error}
-        onClick={open}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open())}
-        sx={{ ...fieldSx, '& input': { cursor: 'pointer' } }}
+        inputRef={visible}
+        onClick={typing ? undefined : open}
+        onFocus={() => typing && setDraft(kind === 'date' ? shown : value)}
+        onChange={(e) => typing && setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (typing) {
+            if (e.key === 'Enter') (e.preventDefault(), commit());
+            // Escape drops what was typed and stays in the modal; with nothing being typed it closes the modal as usual.
+            if (e.key === 'Escape' && draft !== null) (e.stopPropagation(), setDraft(null));
+          } else if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), open());
+        }}
+        sx={{ ...fieldSx, '& input': { cursor: typing ? 'text' : 'pointer' } }}
         slotProps={{
-          htmlInput: { readOnly: true, 'aria-haspopup': 'dialog' },
+          htmlInput: typing ? { 'aria-description': kind === 'date' ? 'Type a date, for example 20 Dec 2026' : 'Type a time, for example 07:45' } : { readOnly: true, 'aria-haspopup': 'dialog' },
           input: {
             endAdornment: (
               <InputAdornment position="end">
-                <IconButton edge="end" aria-label={`Choose ${label.toLowerCase()}`} onClick={open} size="small">
+                {/* Its own click only: bubbling to the field would open the picker a second time, which throws. */}
+                <IconButton edge="end" aria-label={`Choose ${label.toLowerCase()}`} onClick={(e) => (e.stopPropagation(), open())} size="small">
                   {kind === 'date' ? <CalendarToday /> : <Schedule />}
                 </IconButton>
               </InputAdornment>
@@ -168,7 +177,7 @@ export const DateField = ({ label, value, onChange, error }: { label: string; va
 );
 
 export const TimeField = ({ label, value, onChange, suffix, error }: { label: string; value: TimeStr; onChange: (v: TimeStr) => void; suffix?: string; error?: boolean }) => (
-  <PickerField kind="time" label={label} shown={suffix ? `${value} ${suffix}` : value} suffix={suffix} value={value} onChange={onChange} error={error} />
+  <PickerField kind="time" label={label} shown={suffix ? `${value} ${suffix}` : value} value={value} onChange={onChange} error={error} />
 );
 
 export function NumberField({ label, value, min, max, onChange, error }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; error?: boolean }) {

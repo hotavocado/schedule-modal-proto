@@ -4,7 +4,7 @@
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
 import { build3, build4, form3Default, form4Default } from './forms';
-import { addDays, monthWeeks, packLanes, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
+import { addDays, monthWeeks, packLanes, parseDateStr, parseTimeStr, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
@@ -133,5 +133,19 @@ describe('month view', () => {
     expect(packLanes([{ from: 3, to: 5 }, { from: 3, to: 3 }, { from: 0, to: 0 }, { from: 6, to: 6 }])).toEqual([0, 1, 0, 0]);
     // Two bars that overlap on Wed: the second goes below.
     expect(packLanes([{ from: 0, to: 2 }, { from: 2, to: 4 }])).toEqual([0, 1]);
+  });
+});
+
+describe('typed dates and times (where the browser has no picker)', () => {
+  it('reads the design format, with or without the weekday, and ISO', () => {
+    for (const t of ['Wed, 16 Dec 2026', 'Sun, 16 Dec 2026', '16 Dec 2026', '16 december 2026', ' 2026-12-16 ', '2026-12-16']) expect(parseDateStr(t)).toBe('2026-12-16');
+    expect(parseDateStr('1 Mar 2027')).toBe('2027-03-01');
+  });
+  it('refuses what is not a date, and days the month does not have', () => {
+    for (const t of ['', 'tomorrow', '16/12/2026', '31 Feb 2027', '2027-02-29', '16 Foo 2026', '2026-13-01']) expect(parseDateStr(t)).toBeNull();
+  });
+  it('reads 24-hour times, ignoring "(Next day)", and refuses the rest', () => {
+    expect(['07:45', '7:45', '23:59', '05:00 (Next day)', '00:00'].map(parseTimeStr)).toEqual(['07:45', '07:45', '23:59', '05:00', '00:00']);
+    for (const t of ['24:00', '7:60', '745', '7.45', 'noon', '']) expect(parseTimeStr(t)).toBeNull();
   });
 });
