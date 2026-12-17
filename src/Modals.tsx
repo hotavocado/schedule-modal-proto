@@ -49,7 +49,7 @@ export function Modal3({ event, onSave, onRemove, onClose }: ModalProps) {
             <Sub>Repeat once every</Sub>
             <Row>
               <SelectField label="Every" value={String(f.every)} options={['1', '2', '3', '4']} onChange={(v) => set('every')(Number(v))} />
-              <SelectField label="Unit" value={f.unit} options={['day', 'week']} onChange={(v) => set('unit')(v as 'day' | 'week')} />
+              <SelectField label="Unit" value={f.unit} options={['day', 'week']} labels={{ day: 'day(s)', week: 'week(s)' }} onChange={(v) => set('unit')(v as 'day' | 'week')} />
             </Row>
             {f.unit === 'week' && <DayChips label="Days of the week" value={f.weekdays} onChange={set('weekdays')} />}
           </>

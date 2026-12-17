@@ -91,10 +91,11 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
 
 const fieldSx = { bgcolor: 'transparent', '& .MuiOutlinedInput-root': { borderRadius: '4px' } };
 
-export function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+/** `labels` names an option where its text differs from its value (Unit: "day(s)" for 'day'). */
+export function SelectField({ label, value, options, labels, onChange }: { label: string; value: string; options: string[]; labels?: Record<string, string>; onChange: (v: string) => void }) {
   return (
     <TextField select fullWidth label={label} value={value} onChange={(e) => onChange(e.target.value)} sx={fieldSx}>
-      {options.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
+      {options.map((o) => <MenuItem key={o} value={o}>{labels?.[o] ?? o}</MenuItem>)}
     </TextField>
   );
 }

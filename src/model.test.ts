@@ -4,7 +4,7 @@
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
 import { build3, build4, form3Default, form4Default, type Form3, type Form4 } from './forms';
-import { addDays, monthWeeks, packLanes, parseDateStr, parseTimeStr, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
+import { addDays, monthPieces, monthWeeks, packLanes, parseDateStr, parseTimeStr, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
@@ -45,12 +45,13 @@ describe('a new modal', () => {
 });
 
 describe('Recurring, as it first opens', () => {
-  it('is every day, all day, no end, in both iterations: one window from Wed 16 Dec on, with nothing else chosen', () => {
+  it('is every day, all day, no end, in both iterations: one window per day from Wed 16 Dec on, with nothing else chosen', () => {
     const f3 = { ...form3Default(), recurring: true };
     const f4 = { ...form4Default(), recurring: true };
     expect([f3.every, f3.unit, f3.weekdays, f3.wAllDay, f3.pNoEnd]).toEqual([1, 'day', [], true, true]);
     expect([f4.repeat, f4.fAllDay, f4.fStartDate, f4.fEndDate, f4.weekdays, f4.wAllDay, f4.over24, f4.daysAfter, f4.pAllDay, f4.pNoEnd]).toEqual(['1 day', true, '2026-12-16', '2026-12-16', [], true, false, NaN, true, true]);
-    for (const r of [build3(f3).recurrence, build4(f4).recurrence]) expect(spans(r, d(14), d(28))).toEqual([span(d(16), d(28))]);
+    const daily = Array.from({ length: 12 }, (_, i) => span(d(16 + i), d(17 + i)));
+    for (const r of [build3(f3).recurrence, build4(f4).recurrence]) expect(spans(r, d(14), d(28))).toEqual(daily);
   });
   it('switched to weekly, Save asks for a day; Greater than 24-hour window on, it asks for Days after start', () => {
     expect(build3({ ...form3Default(), recurring: true, unit: 'week' }).errors).toEqual(['Choose at least one day of the week.']);
@@ -70,7 +71,8 @@ describe('Iteration 3', () => {
   });
   it('the period runs through the end of its end date', () => {
     const r = build3({ ...rec3(), unit: 'day', wAllDay: true }).recurrence!;
-    expect(spans(r)).toEqual([span(d(16), d(28))]);
+    // One window a day, the last ending at midnight after the end date, the 27th.
+    expect(spans(r)).toEqual(Array.from({ length: 12 }, (_, i) => span(d(16 + i), d(17 + i))));
   });
   it('not recurring is one continuous window', () => {
     expect(spans(build3({ ...rec3(), recurring: false, oAllDay: false, oNoEnd: false }).recurrence)).toEqual([span(d(16, 7, 30), d(27, 8))]);
@@ -165,6 +167,32 @@ describe('month view', () => {
     // A weekly window that ends before the range is not in it; the one that runs into the range is, whole.
     const weekly = build4({ ...rec4(), weekdays: [6], wStart: '22:00', daysAfter: 2, wEnd: '22:00' }).recurrence!;
     expect(wholeWindowsIn(weekly, d(21), d(28)).map((x) => [x.span.start.toString(), x.span.end.toString(), x.noEnd])).toEqual([[d(20, 22).toString(), d(22, 22).toString(), false]]);
+  });
+  it('a recurring all-day schedule is one window per day; a one-off all-day event over several days stays one window (Mike, dm-alisse 178066)', () => {
+    const daily = build3({ ...form3Default(), recurring: true }).recurrence!;
+    const week = wholeWindowsIn(daily, d(21), d(28)).map((x) => [x.span.start.toString(), x.span.end.toString()]);
+    expect(week).toEqual(Array.from({ length: 7 }, (_, i) => span(d(21 + i), d(22 + i))));
+    const once: Recurrence = { kind: 'once', start: d(21), end: d(24) };
+    expect(wholeWindowsIn(once, d(21), d(28)).map((x) => [x.span.start.toString(), x.span.end.toString()])).toEqual([span(d(21), d(24))]);
+  });
+  it('month pieces: all day is a bar in each day, a timed window over 24 h one bar, any other a dot on its start day (Mike, dm-alisse 178073)', () => {
+    const week = Array.from({ length: 7 }, (_, i) => d(21 + i));
+    const at = (a: Date, b: Date) => monthPieces({ start: a, end: b }, week);
+    // All day: one day, and three days (Mon-Wed) as three one-day bars.
+    expect(at(d(22), d(23))).toEqual([{ from: 1, to: 1, bar: true }]);
+    expect(at(d(21), d(24))).toEqual([0, 1, 2].map((i) => ({ from: i, to: i, bar: true })));
+    // Crosses midnight, 10 h: a dot on Tue, its start day, not a bar into Wed.
+    expect(at(d(22, 22), d(23, 8))).toEqual([{ from: 1, to: 1, bar: false }]);
+    // Exactly 24 h from 07:30: still a dot on its start day.
+    expect(at(d(22, 7, 30), d(23, 7, 30))).toEqual([{ from: 1, to: 1, bar: false }]);
+    // Started Sun 20th, the week before: nothing this week.
+    expect(at(d(20, 22), d(21, 6))).toEqual([]);
+    // Over 24 h (Thu 07:30 to Sat 08:00): one bar across Thu-Sat.
+    expect(at(d(24, 7, 30), d(26, 8))).toEqual([{ from: 3, to: 5, bar: true }]);
+  });
+  it('recurring windows that overlap still merge: daily 07:30 to 08:00 the next day is one continuous window', () => {
+    const r: Recurrence = { kind: 'recurring', periodStart: d(21), periodEnd: d(24), every: 1, unit: 'day', weekdays: [], anchor: '2026-12-21', startTime: '07:30', lengthMs: 24.5 * 3_600_000 };
+    expect(spans(r, d(21), d(28))).toEqual([span(d(21, 7, 30), d(24))]);
   });
   it('lanes: a bar and the labels it overlaps never share a lane, and a free lane is reused', () => {
     // Thu-Sat bar, a Thu label, a Mon label, a Sun label.

@@ -90,13 +90,16 @@ export const clockLengthMs = (start: TimeStr, end: TimeStr) => {
   return m * 60 * 1000;
 };
 
-/** Merges spans that overlap or touch: overlapping windows stay continuously available. */
+/**
+ * Merges spans that overlap: overlapping windows stay continuously available. Spans that only touch stay apart, so an
+ * all-day window that recurs daily is one rectangle per day, not one long bar (Mike, dm-alisse 178066).
+ */
 export function merge(spans: Span[]): Span[] {
   const s = [...spans].sort((a, b) => +a.start - +b.start);
   const out: Span[] = [];
   for (const x of s) {
     const last = out.at(-1);
-    if (last && +x.start <= +last.end) {
+    if (last && +x.start < +last.end) {
       if (+x.end > +last.end) last.end = x.end;
     } else out.push({ start: x.start, end: x.end });
   }
@@ -160,6 +163,22 @@ export function splitByDay(w: Span, days: Date[]): { day: number; from: number; 
     const t = Math.min(+w.end, +addDays(d, 1));
     return t > s ? [{ day, from: hourOf(s, d), to: hourOf(t, d) }] : [];
   });
+}
+
+/**
+ * What a month row draws for one window (Mike, dm-alisse 178066 and 178073). An all-day window, midnight to midnight, is
+ * a bar in each day it covers, so all day every day is one bar per day. A timed window longer than 24 h on the clock is
+ * one bar across the days it covers, since there the length is the point. Any other timed window, one that crosses
+ * midnight included, is a dot on the day it starts, and nothing in a week it only runs into: a bar across two days read
+ * as longer than 24 h.
+ */
+export function monthPieces(w: Span, days: Date[]): { from: number; to: number; bar: boolean }[] {
+  const midnight = (d: Date) => d.getHours() === 0 && d.getMinutes() === 0;
+  const pieces = splitByDay(w, days);
+  if (midnight(w.start) && midnight(w.end)) return pieces.map(({ day }) => ({ from: day, to: day, bar: true }));
+  if (wallMs(w.start, w.end) > DAY_MS) return pieces.length ? [{ from: pieces[0].day, to: pieces.at(-1)!.day, bar: true }] : [];
+  const day = days.findIndex((d) => d.toDateString() === w.start.toDateString());
+  return day < 0 ? [] : [{ from: day, to: day, bar: false }];
 }
 
 /**
