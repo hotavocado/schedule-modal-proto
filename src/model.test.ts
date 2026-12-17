@@ -3,8 +3,8 @@
 // The DST cases need a zone that has DST; the dates below are New York's 2027 changes (14 Mar, 7 Nov).
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
-import { build3, build4, form3Default, form4Default, type Form3, type Form4 } from './forms';
-import { addDays, monthPieces, monthWeeks, packLanes, parseDateStr, parseTimeStr, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
+import { UNIT_LABELS, build3, build4, form3Default, form4Default, optionText, type Form3, type Form4 } from './forms';
+import { addDays, isAllDay, monthPieces, monthWeeks, packLanes, parseDateStr, parseTimeStr, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
@@ -24,7 +24,7 @@ const rec4 = (): Form4 => ({
 
 describe('a new modal', () => {
   it('opens Not recurring, All day, No end date in both iterations: open from Wed 16 Dec 00:00 with no end', () => {
-    for (const r of [build3(form3Default()).recurrence, build4(form4Default()).recurrence]) expect(r).toEqual({ kind: 'once', start: d(16), end: null });
+    for (const r of [build3(form3Default()).recurrence, build4(form4Default()).recurrence]) expect(r).toEqual({ kind: 'once', start: d(16), end: null, allDay: true });
   });
   it('holds no example value anywhere: every field, the hidden ones included', () => {
     expect(form3Default()).toEqual({
@@ -177,7 +177,7 @@ describe('month view', () => {
   });
   it('month pieces: all day is a bar in each day, a timed window over 24 h one bar, any other a dot on its start day (Mike, dm-alisse 178073)', () => {
     const week = Array.from({ length: 7 }, (_, i) => d(21 + i));
-    const at = (a: Date, b: Date) => monthPieces({ start: a, end: b }, week);
+    const at = (a: Date, b: Date, allDay = a.getHours() + a.getMinutes() + b.getHours() + b.getMinutes() === 0) => monthPieces({ start: a, end: b }, week, allDay);
     // All day: one day, and three days (Mon-Wed) as three one-day bars.
     expect(at(d(22), d(23))).toEqual([{ from: 1, to: 1, bar: true }]);
     expect(at(d(21), d(24))).toEqual([0, 1, 2].map((i) => ({ from: i, to: i, bar: true })));
@@ -189,6 +189,26 @@ describe('month view', () => {
     expect(at(d(20, 22), d(21, 6))).toEqual([]);
     // Over 24 h (Thu 07:30 to Sat 08:00): one bar across Thu-Sat.
     expect(at(d(24, 7, 30), d(26, 8))).toEqual([{ from: 3, to: 5, bar: true }]);
+    // Timed, not all day, midnight to midnight (codex sched-r1s P1): 24 h is a dot on its start day, 48 h one bar.
+    expect(at(d(22), d(23), false)).toEqual([{ from: 1, to: 1, bar: false }]);
+    expect(at(d(22), d(24), false)).toEqual([{ from: 1, to: 2, bar: true }]);
+  });
+  it('all day is the form toggle, kept on the recurrence, not read off the endpoints (codex sched-r1s P1)', () => {
+    // Weekly on Tue, timed 00:00 to 00:00 two days after start: 48 h with the same endpoints an all-day window has.
+    const timed = build4({ ...rec4(), weekdays: [1], wAllDay: false, wStart: '00:00', over24: true, daysAfter: 2, wEnd: '00:00' }).recurrence!;
+    const allDay = build4({ ...rec4(), weekdays: [1], wAllDay: true, over24: true, daysAfter: 1 }).recurrence!;
+    expect([timed.allDay, allDay.allDay]).toEqual([false, true]);
+    const w = { start: d(22), end: d(24) };
+    expect([isAllDay(timed, w), isAllDay(allDay, w)]).toEqual([false, true]);
+    // An event saved before the toggle was kept has none: only then is midnight to midnight read as all day.
+    const legacy: Recurrence = { kind: 'once', start: d(22), end: d(24) };
+    expect([isAllDay(legacy, w), isAllDay(legacy, { start: d(22, 9), end: d(24) })]).toEqual([true, false]);
+    for (const r of [build3({ ...rec3(), recurring: false, oAllDay: false }).recurrence!, build3({ ...rec3() }).recurrence!]) expect(r.allDay).toBe(false);
+  });
+  it('the Unit dropdown reads day(s) and week(s) while its values stay day and week (Mike, dm-alisse 178080; codex sched-r1s P2)', () => {
+    expect(Object.keys(UNIT_LABELS)).toEqual(['day', 'week']);
+    expect(['day', 'week'].map((o) => optionText(o, UNIT_LABELS))).toEqual(['day(s)', 'week(s)']);
+    expect(optionText('1 week')).toBe('1 week');
   });
   it('recurring windows that overlap still merge: daily 07:30 to 08:00 the next day is one continuous window', () => {
     const r: Recurrence = { kind: 'recurring', periodStart: d(21), periodEnd: d(24), every: 1, unit: 'day', weekdays: [], anchor: '2026-12-21', startTime: '07:30', lengthMs: 24.5 * 3_600_000 };

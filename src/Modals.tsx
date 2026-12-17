@@ -2,7 +2,7 @@
 // (M2-11276, file "Bugs and Fast Follows"). Each saves a ScheduleEvent through the shared Shell.
 import { useMemo, useState } from 'react';
 import { Box } from '@mui/material';
-import { MAX_DAYS_AFTER, build3, build4, form3Default, form4Default, nextDay, parseRepeat, REPEATS, weeklyLengthMs, type Form3, type Form4, type Repeat } from './forms';
+import { MAX_DAYS_AFTER, UNIT_LABELS, build3, build4, form3Default, form4Default, nextDay, parseRepeat, REPEATS, weeklyLengthMs, type Form3, type Form4, type Repeat } from './forms';
 import { ACTIVITIES, SUBMISSION_LIMITS, Shell } from './Shell';
 import { Card, DateField, DayChips, Helper, NumberField, Row, Segmented, SelectField, Sub, TimeField, Toggle } from './ui';
 import { weeklySummary, type ScheduleEvent } from './model';
@@ -49,7 +49,7 @@ export function Modal3({ event, onSave, onRemove, onClose }: ModalProps) {
             <Sub>Repeat once every</Sub>
             <Row>
               <SelectField label="Every" value={String(f.every)} options={['1', '2', '3', '4']} onChange={(v) => set('every')(Number(v))} />
-              <SelectField label="Unit" value={f.unit} options={['day', 'week']} labels={{ day: 'day(s)', week: 'week(s)' }} onChange={(v) => set('unit')(v as 'day' | 'week')} />
+              <SelectField label="Unit" value={f.unit} options={['day', 'week']} labels={UNIT_LABELS} onChange={(v) => set('unit')(v as 'day' | 'week')} />
             </Row>
             {f.unit === 'week' && <DayChips label="Days of the week" value={f.weekdays} onChange={set('weekdays')} />}
           </>

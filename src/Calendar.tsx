@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Box, ButtonBase, IconButton, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
-import { WEEKDAYS, addDays, monthPieces, monthWeeks, packLanes, splitByDay, startOfWeek, wholeWindowsIn, windowsIn, type ScheduleEvent } from './model';
+import { WEEKDAYS, addDays, isAllDay, monthPieces, monthWeeks, packLanes, splitByDay, startOfWeek, wholeWindowsIn, windowsIn, type ScheduleEvent } from './model';
 
 const HOUR_PX = 28;
 const COLORS = [
@@ -132,9 +132,9 @@ function monthRow(week: Date, events: ScheduleEvent[]) {
       // monthPieces: all day is a bar in each day, a timed window over 24 h one bar across its days, any other a dot on
       // its start day.
       const crosses = whole.start.toDateString() !== new Date(+whole.end - 1).toDateString();
-      const allDay = whole.start.getHours() + whole.start.getMinutes() + whole.end.getHours() + whole.end.getMinutes() === 0;
+      const allDay = isAllDay(e.recurrence, whole);
       const label = allDay ? 'all day' : crosses ? `${dhm(whole.start)} → ${noEnd ? 'no end' : dhm(whole.end)}` : windowLabel(whole.start, whole.end);
-      return monthPieces(whole, days).map(({ from, to, bar }) => ({
+      return monthPieces(whole, days, allDay).map(({ from, to, bar }) => ({
         e, color, from, to, multi: bar, label, whole,
         // A bar across days that began in an earlier week, or runs on into the next, is open on that side.
         fromEarlier: bar && !allDay && +whole.start < +week, toLater: bar && !allDay && +whole.end > +weekEnd,

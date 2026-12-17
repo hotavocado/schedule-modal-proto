@@ -9,6 +9,7 @@ import ChevronRight from '@mui/icons-material/ChevronRight';
 import Check from '@mui/icons-material/Check';
 import CalendarToday from '@mui/icons-material/CalendarTodayOutlined';
 import Schedule from '@mui/icons-material/ScheduleOutlined';
+import { optionText } from './forms';
 import { WEEKDAYS, atTime, dateStr, fmtDate, fmtDateStr, parseDateStr, parseTimeStr, type DateStr, type TimeStr } from './model';
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
@@ -95,7 +96,7 @@ const fieldSx = { bgcolor: 'transparent', '& .MuiOutlinedInput-root': { borderRa
 export function SelectField({ label, value, options, labels, onChange }: { label: string; value: string; options: string[]; labels?: Record<string, string>; onChange: (v: string) => void }) {
   return (
     <TextField select fullWidth label={label} value={value} onChange={(e) => onChange(e.target.value)} sx={fieldSx}>
-      {options.map((o) => <MenuItem key={o} value={o}>{labels?.[o] ?? o}</MenuItem>)}
+      {options.map((o) => <MenuItem key={o} value={o}>{optionText(o, labels)}</MenuItem>)}
     </TextField>
   );
 }

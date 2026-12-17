@@ -10,8 +10,11 @@ export type DateStr = string;
 export type TimeStr = string;
 
 export type Recurrence =
-  /** One continuous window. `end` null: open with no end date. */
-  | { kind: 'once'; start: Date; end: Date | null }
+  /**
+   * One continuous window. `end` null: open with no end date. `allDay`: the form's All day toggle, which only the form
+   * knows (a timed 00:00 to 00:00 window has the same endpoints); absent on events saved before it was kept.
+   */
+  | { kind: 'once'; start: Date; end: Date | null; allDay?: boolean }
   /**
    * A window of `lengthMs` that opens at each occurrence's `startTime`, inside the availability period. The length is
    * on the clock, not elapsed: a 24 h window from midnight ends at the next midnight, across a DST change too. Occurrences
@@ -27,6 +30,8 @@ export type Recurrence =
       anchor: DateStr;
       startTime: TimeStr;
       lengthMs: number;
+      /** The form's All day toggle, as on 'once'. */
+      allDay?: boolean;
     };
 
 export interface ScheduleEvent {
@@ -166,16 +171,22 @@ export function splitByDay(w: Span, days: Date[]): { day: number; from: number; 
 }
 
 /**
- * What a month row draws for one window (Mike, dm-alisse 178066 and 178073). An all-day window, midnight to midnight, is
- * a bar in each day it covers, so all day every day is one bar per day. A timed window longer than 24 h on the clock is
- * one bar across the days it covers, since there the length is the point. Any other timed window, one that crosses
- * midnight included, is a dot on the day it starts, and nothing in a week it only runs into: a bar across two days read
- * as longer than 24 h.
+ * Whether a schedule's windows are all day: the form's toggle, kept on the recurrence. An event saved before the toggle was
+ * kept has none, and only for it is midnight to midnight read as all day (codex sched-r1s P1: a timed 00:00 to 00:00
+ * window has the same endpoints as an all-day one, so the endpoints cannot tell them apart).
  */
-export function monthPieces(w: Span, days: Date[]): { from: number; to: number; bar: boolean }[] {
-  const midnight = (d: Date) => d.getHours() === 0 && d.getMinutes() === 0;
+export const isAllDay = (r: Recurrence, w: Span) =>
+  r.allDay ?? (w.start.getHours() + w.start.getMinutes() === 0 && w.end.getHours() + w.end.getMinutes() === 0);
+
+/**
+ * What a month row draws for one window (Mike, dm-alisse 178066 and 178073). An all-day window is a bar in each day it
+ * covers, so all day every day is one bar per day. A timed window longer than 24 h on the clock is one bar across the
+ * days it covers, since there the length is the point. Any other timed window, one that crosses midnight included, is a
+ * dot on the day it starts, and nothing in a week it only runs into: a bar across two days read as longer than 24 h.
+ */
+export function monthPieces(w: Span, days: Date[], allDay: boolean): { from: number; to: number; bar: boolean }[] {
   const pieces = splitByDay(w, days);
-  if (midnight(w.start) && midnight(w.end)) return pieces.map(({ day }) => ({ from: day, to: day, bar: true }));
+  if (allDay) return pieces.map(({ day }) => ({ from: day, to: day, bar: true }));
   if (wallMs(w.start, w.end) > DAY_MS) return pieces.length ? [{ from: pieces[0].day, to: pieces.at(-1)!.day, bar: true }] : [];
   const day = days.findIndex((d) => d.toDateString() === w.start.toDateString());
   return day < 0 ? [] : [{ from: day, to: day, bar: false }];

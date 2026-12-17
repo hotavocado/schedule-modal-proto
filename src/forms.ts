@@ -46,7 +46,7 @@ export function build3(f: Form3): { errors: string[]; recurrence: Recurrence | n
     const start = atTime(f.oStartDate, f.oAllDay ? '00:00' : f.oStartTime);
     const end = f.oNoEnd ? null : f.oAllDay ? addDays(atTime(f.oEndDate), 1) : atTime(f.oEndDate, f.oEndTime);
     if (end && +end <= +start) errors.push(f.oAllDay ? 'End date must be on or after the start date.' : 'Ends must be after Starts.');
-    return { errors, recurrence: errors.length ? null : { kind: 'once', start, end } };
+    return { errors, recurrence: errors.length ? null : { kind: 'once', start, end, allDay: f.oAllDay } };
   }
   if (!Number.isInteger(f.every) || f.every < 1) errors.push('Repeat once every must be a whole number, 1 or more.');
   if (f.unit === 'week' && !f.weekdays.length) errors.push('Choose at least one day of the week.');
@@ -66,6 +66,7 @@ export function build3(f: Form3): { errors: string[]; recurrence: Recurrence | n
       startTime: f.wAllDay ? '00:00' : f.wStart,
       // An earlier end time is on the next day: at most 24 hours, by construction.
       lengthMs: f.wAllDay ? DAY_MS : clockLengthMs(f.wStart, f.wEnd),
+      allDay: f.wAllDay,
     },
   };
 }
@@ -74,6 +75,11 @@ export function build3(f: Form3): { errors: string[]; recurrence: Recurrence | n
 export const nextDay = (start: TimeStr, end: TimeStr) => (minutesOf(end) <= minutesOf(start) ? '(Next day)' : undefined);
 
 // ---- Iteration 4: a window has its own length, any number of days, repeating inside the period ----------------------
+
+/** The Unit dropdown's text for each value: the values stay 'day' and 'week' (Mike, dm-alisse 178080). */
+export const UNIT_LABELS: Record<'day' | 'week', string> = { day: 'day(s)', week: 'week(s)' };
+/** An option's text: its label where one is given, else the value itself. */
+export const optionText = (o: string, labels?: Record<string, string>) => labels?.[o] ?? o;
 
 export const REPEATS = ['1 day', '2 days', '3 days', '1 week', '2 weeks'] as const;
 export type Repeat = (typeof REPEATS)[number];
@@ -128,7 +134,7 @@ export function build4(f: Form4): { errors: string[]; recurrence: Recurrence | n
   const start = atTime(f.pStartDate, f.pAllDay ? '00:00' : f.pStartTime);
   const end = f.pNoEnd ? null : f.pAllDay ? addDays(atTime(f.pEndDate), 1) : atTime(f.pEndDate, f.pEndTime);
   if (end && +end <= +start) errors.push(f.pAllDay ? 'End date must be on or after the start date.' : 'Ends must be after Starts.');
-  if (!f.recurring) return { errors, recurrence: errors.length ? null : { kind: 'once', start, end } };
+  if (!f.recurring) return { errors, recurrence: errors.length ? null : { kind: 'once', start, end, allDay: f.pAllDay } };
 
   const { every, unit } = parseRepeat(f.repeat);
   if (unit === 'day') {
@@ -140,7 +146,7 @@ export function build4(f: Form4): { errors: string[]; recurrence: Recurrence | n
     if (errors.length) return { errors, recurrence: null };
     return {
       errors,
-      recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: [], anchor: f.fStartDate, startTime: f.fAllDay ? '00:00' : f.fStartTime, lengthMs },
+      recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: [], anchor: f.fStartDate, startTime: f.fAllDay ? '00:00' : f.fStartTime, lengthMs, allDay: f.fAllDay },
     };
   }
   if (!f.weekdays.length) errors.push('Choose at least one day for the window to start on.');
@@ -151,6 +157,6 @@ export function build4(f: Form4): { errors: string[]; recurrence: Recurrence | n
   if (errors.length) return { errors, recurrence: null };
   return {
     errors,
-    recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: f.weekdays, anchor: dateStr(start), startTime: f.wAllDay ? '00:00' : f.wStart, lengthMs: weeklyLengthMs(f) },
+    recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: f.weekdays, anchor: dateStr(start), startTime: f.wAllDay ? '00:00' : f.wStart, lengthMs: weeklyLengthMs(f), allDay: f.wAllDay },
   };
 }
