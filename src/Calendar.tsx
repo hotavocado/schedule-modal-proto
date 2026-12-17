@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Box, ButtonBase, IconButton, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
-import { WEEKDAYS, addDays, monthWeeks, packLanes, splitByDay, startOfWeek, windowsIn, type ScheduleEvent, type Span } from './model';
+import { WEEKDAYS, addDays, monthWeeks, packLanes, splitByDay, startOfWeek, wholeWindowsIn, windowsIn, type ScheduleEvent } from './model';
 
 const HOUR_PX = 28;
 const COLORS = [
@@ -39,7 +39,7 @@ export function Calendar({ day, onDay, events, onOpen }: Props & { day: Date; on
     onDay(view === 'week' ? addDays(day, 7 * n) : new Date(day.getFullYear(), day.getMonth() + n, Math.min(day.getDate(), new Date(day.getFullYear(), day.getMonth() + n + 1, 0).getDate())));
   const range =
     view === 'week'
-      ? `${dayLabel(week)} – ${dayLabel(addDays(week, 6))} ${addDays(week, 6).getFullYear()}`
+      ? `${dayLabel(week)}${week.getFullYear() !== addDays(week, 6).getFullYear() ? ` ${week.getFullYear()}` : ''} – ${dayLabel(addDays(week, 6))} ${addDays(week, 6).getFullYear()}`
       : day.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   return (
     <Box component="section" aria-label="Preview calendar" sx={{ bgcolor: 'var(--color-surface)', borderRadius: '16px', border: '1px solid var(--color-outline-variant)', overflow: 'hidden' }}>
@@ -121,21 +121,18 @@ function WeekGrid({ week, events, onOpen }: Props & { week: Date }) {
   );
 }
 
-/** How far around a week the month view looks for the whole of a window that crosses into it. */
-const REACH_DAYS = 400;
 const dhm = (d: Date) => `${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })} ${hm(d)}`;
 
 /** One month row's items: every event's windows that touch this Mon-Sun week, in lanes. */
 function monthRow(week: Date, events: ScheduleEvent[]) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const weekEnd = addDays(week, 7);
-  const reach = addDays(week, REACH_DAYS);
   const items = events.flatMap((e, color) =>
-    windowsIn(e.recurrence, addDays(week, -REACH_DAYS), reach).flatMap((whole: Span) => {
+    wholeWindowsIn(e.recurrence, week, weekEnd).flatMap(({ span: whole, noEnd }) => {
       const p = splitByDay(whole, days);
       if (!p.length) return [];
       const multi = whole.start.toDateString() !== new Date(+whole.end - 1).toDateString();
-      const label = multi ? `${dhm(whole.start)} → ${+whole.end >= +reach ? 'no end' : dhm(whole.end)}` : windowLabel(whole.start, whole.end);
+      const label = multi ? `${dhm(whole.start)} → ${noEnd ? 'no end' : dhm(whole.end)}` : windowLabel(whole.start, whole.end);
       return [{ e, color, from: p[0].day, to: p.at(-1)!.day, multi, label, whole, fromEarlier: +whole.start < +week, toLater: +whole.end > +weekEnd }];
     }),
   );

@@ -132,6 +132,23 @@ export function windowsIn(r: Recurrence, from: Date, to: Date): Span[] {
   return merge(out);
 }
 
+/** How far past a range a schedule with no end date is followed, to find where a window that runs on into it ends. */
+export const REACH_DAYS = 400;
+
+/**
+ * The whole windows (not clipped to the range) a schedule opens that touch `from` to `to`, each with `noEnd` when it
+ * runs on with no end date. Windows never start before the schedule does, and never end after its end date, so the
+ * search runs from one to the other; only a schedule with no end date needs a horizon, REACH_DAYS past `to`.
+ */
+export function wholeWindowsIn(r: Recurrence, from: Date, to: Date): { span: Span; noEnd: boolean }[] {
+  const start = r.kind === 'once' ? r.start : r.periodStart;
+  const end = r.kind === 'once' ? r.end : r.periodEnd;
+  const horizon = end ?? addDays(to, REACH_DAYS);
+  return windowsIn(r, start, horizon)
+    .filter((w) => +w.start < +to && +w.end > +from)
+    .map((span) => ({ span, noEnd: end === null && +span.end >= +horizon }));
+}
+
 /**
  * A window cut at each local midnight into one piece per day of `days`, as hours from that day's midnight (0 to 24).
  * Hours are read off the clock, so on a DST day 09:00 is still at 9.

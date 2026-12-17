@@ -4,7 +4,7 @@
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
 import { build3, build4, form3Default, form4Default } from './forms';
-import { addDays, monthWeeks, packLanes, splitByDay, weeklySummary, windowsIn, type Recurrence } from './model';
+import { addDays, monthWeeks, packLanes, splitByDay, weeklySummary, wholeWindowsIn, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
@@ -109,6 +109,17 @@ describe('month view', () => {
   });
   it('a month that starts on a Monday starts its grid there (February 2027: four weeks)', () => {
     expect(monthWeeks(new Date(2027, 1, 10)).map((w) => w.toDateString())).toEqual(['Mon Feb 01 2027', 'Mon Feb 08 2027', 'Mon Feb 15 2027', 'Mon Feb 22 2027']);
+  });
+  it('a window longer than the no-end horizon keeps its real start and end, and only a schedule with no end date reads no end', () => {
+    const long: Recurrence = { kind: 'once', start: new Date(2026, 0, 1), end: new Date(2028, 11, 31) };
+    const [w] = wholeWindowsIn(long, new Date(2027, 0, 4), new Date(2027, 0, 11));
+    expect([w.span.start.toDateString(), w.span.end.toDateString(), w.noEnd]).toEqual(['Thu Jan 01 2026', 'Sun Dec 31 2028', false]);
+    const open: Recurrence = { kind: 'once', start: new Date(2026, 0, 1), end: null };
+    const [o] = wholeWindowsIn(open, new Date(2027, 0, 4), new Date(2027, 0, 11));
+    expect([o.span.start.toDateString(), o.noEnd]).toEqual(['Thu Jan 01 2026', true]);
+    // A weekly window that ends before the range is not in it; the one that runs into the range is, whole.
+    const weekly = build4({ ...rec4(), weekdays: [6], wStart: '22:00', daysAfter: 2, wEnd: '22:00' }).recurrence!;
+    expect(wholeWindowsIn(weekly, d(21), d(28)).map((x) => [x.span.start.toString(), x.span.end.toString(), x.noEnd])).toEqual([[d(20, 22).toString(), d(22, 22).toString(), false]]);
   });
   it('lanes: a bar and the labels it overlaps never share a lane, and a free lane is reused', () => {
     // Thu-Sat bar, a Thu label, a Mon label, a Sun label.
