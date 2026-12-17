@@ -24,10 +24,23 @@ const rec4 = (): Form4 => ({
 
 describe('a new modal', () => {
   it('opens Not recurring, All day, No end date in both iterations: open from Wed 16 Dec 00:00 with no end', () => {
-    const f3 = form3Default();
-    const f4 = form4Default();
-    expect([f3.recurring, f3.oAllDay, f3.oNoEnd, f4.recurring, f4.pAllDay, f4.pNoEnd]).toEqual([false, true, true, false, true, true]);
-    for (const r of [build3(f3).recurrence, build4(f4).recurrence]) expect(r).toEqual({ kind: 'once', start: d(16), end: null });
+    for (const r of [build3(form3Default()).recurrence, build4(form4Default()).recurrence]) expect(r).toEqual({ kind: 'once', start: d(16), end: null });
+  });
+  it('holds no example value anywhere: every field, the hidden ones included', () => {
+    expect(form3Default()).toEqual({
+      recurring: false,
+      oAllDay: true, oStartDate: '2026-12-16', oStartTime: '00:00', oNoEnd: true, oEndDate: '2026-12-16', oEndTime: '23:59',
+      every: 1, unit: 'day', weekdays: [],
+      pNoEnd: true, pStart: '2026-12-16', pEnd: '2026-12-16',
+      wAllDay: true, wStart: '00:00', wEnd: '23:59',
+    });
+    expect(form4Default()).toEqual({
+      recurring: false,
+      pAllDay: true, pStartDate: '2026-12-16', pStartTime: '00:00', pNoEnd: true, pEndDate: '2026-12-16', pEndTime: '23:59',
+      repeat: '1 day',
+      fAllDay: true, fStartDate: '2026-12-16', fStartTime: '00:00', fEndDate: '2026-12-16', fEndTime: '23:59',
+      weekdays: [], wAllDay: true, wStart: '00:00', over24: false, daysAfter: NaN, wEnd: '23:59',
+    });
   });
 });
 
