@@ -108,21 +108,39 @@ export function SelectField({ label, value, options, onChange }: { label: string
  */
 function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; value: string; onChange: (v: string) => void; error?: boolean }) {
   const field = useRef<HTMLDivElement>(null);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  /** The open picker: where it hangs, and the value it starts from. */
+  const [picker, setPicker] = useState<{ anchor: HTMLElement; from: string } | null>(null);
   /** What the user has typed and not yet committed; null until they type, so the field shows the design's text till then. */
   const [draft, setDraft] = useState<string | null>(null);
-  const open = () => setAnchor(field.current);
+  /** Commits what was typed, if it reads, and returns the value the field now holds. */
   const commit = () => {
-    if (draft === null) return;
-    const v = kind === 'date' ? parseDateStr(draft) : parseTimeStr(draft);
-    if (v) onChange(v);
-    setDraft(null);
+    let v = value;
+    if (draft !== null) {
+      const typed = kind === 'date' ? parseDateStr(draft) : parseTimeStr(draft);
+      if (typed) {
+        onChange(typed);
+        v = typed;
+      }
+      setDraft(null);
+    }
+    return v;
+  };
+  // What was typed goes in first, so the picker starts from it and OK cannot write the old value back over it.
+  const open = () => {
+    if (field.current) setPicker({ anchor: field.current, from: commit() });
+  };
+  // Every close puts focus back in the field, however the picker was opened.
+  const close = () => {
+    setPicker(null);
+    requestAnimationFrame(() => input.current?.focus());
   };
   return (
     <>
       <TextField
         fullWidth
         ref={field}
+        inputRef={input}
         label={label}
         value={draft ?? shown}
         error={error}
@@ -130,8 +148,14 @@ function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'da
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.preventDefault(), commit());
-          if (e.key === 'ArrowDown' && e.altKey) (e.preventDefault(), open());
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          }
+          if (e.key === 'ArrowDown' && e.altKey) {
+            e.preventDefault();
+            open();
+          }
           // Escape drops what was typed and stays in the modal; with nothing typed it closes the modal as usual.
           if (e.key === 'Escape' && draft !== null) {
             e.stopPropagation();
@@ -164,8 +188,8 @@ function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'da
           },
         }}
       />
-      {anchor && kind === 'date' && <DatePopover anchor={anchor} value={value} onCommit={onChange} onClose={() => setAnchor(null)} />}
-      {anchor && kind === 'time' && <TimePopover anchor={anchor} value={value} onCommit={onChange} onClose={() => setAnchor(null)} />}
+      {picker && kind === 'date' && <DatePopover anchor={picker.anchor} value={picker.from} onCommit={onChange} onClose={close} />}
+      {picker && kind === 'time' && <TimePopover anchor={picker.anchor} value={picker.from} onCommit={onChange} onClose={close} />}
     </>
   );
 }
@@ -180,17 +204,24 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
  */
 function DatePopover({ anchor, value, onCommit, onClose }: { anchor: HTMLElement; value: DateStr; onCommit: (v: DateStr) => void; onClose: () => void }) {
   const [pending, setPending] = useState(() => atTime(value));
-  const keep = () => (onCommit(dateStr(pending)), onClose());
+  const keep = () => {
+    onCommit(dateStr(pending));
+    onClose();
+  };
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: thisYear + 10 - 2019 + 1 }, (_, i) => 2019 + i);
   return (
     <Popover
       open
       anchorEl={anchor}
-      onClose={(_, reason) => (reason === 'escapeKeyDown' ? onClose() : keep())}
+      disableRestoreFocus
+      onClose={(_, reason) => {
+        if (reason === 'escapeKeyDown') onClose();
+        else keep();
+      }}
       anchorOrigin={{ vertical: 'center', horizontal: 'center' }}
       transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      slotProps={{ paper: { 'aria-label': 'Select date', sx: { ...popoverPaper, borderRadius: '30px', ...calendarSx } } as object }}
+      slotProps={{ paper: { role: 'dialog', 'aria-label': 'Select date', sx: { ...popoverPaper, borderRadius: '30px', ...calendarSx } } as object }}
     >
       <Box sx={{ borderBottom: '1px solid var(--color-outline-variant)', px: 3, pt: 2, pb: 1.5 }}>
         <Typography sx={{ fontSize: 14, lineHeight: '20px', letterSpacing: '0.1px', color: 'var(--color-on-surface-variant)' }}>Select date</Typography>
@@ -262,10 +293,11 @@ function TimePopover({ anchor, value, onCommit, onClose }: { anchor: HTMLElement
     <Popover
       open
       anchorEl={anchor}
+      disableRestoreFocus
       onClose={onClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-      slotProps={{ paper: { 'aria-label': 'Select time', sx: { ...popoverPaper, borderRadius: '12px', mt: '2px', width: anchor.offsetWidth, ...timeSx } } as object }}
+      slotProps={{ paper: { role: 'dialog', 'aria-label': 'Select time', sx: { ...popoverPaper, borderRadius: '12px', mt: '2px', width: anchor.offsetWidth, ...timeSx } } as object }}
     >
       <DatePicker
         inline
@@ -274,7 +306,11 @@ function TimePopover({ anchor, value, onCommit, onClose }: { anchor: HTMLElement
         showTimeSelectOnly
         timeIntervals={15}
         timeFormat="HH:mm"
-        onChange={(d: Date | null) => d && (onCommit(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`), onClose())}
+        onChange={(d: Date | null) => {
+          if (!d) return;
+          onCommit(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+          onClose();
+        }}
       />
     </Popover>
   );
