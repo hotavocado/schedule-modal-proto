@@ -13,7 +13,8 @@ export type Recurrence =
   /** One continuous window. `end` null: open with no end date. */
   | { kind: 'once'; start: Date; end: Date | null }
   /**
-   * A window of `lengthMs` that opens at each occurrence's `startTime`, inside the availability period. Occurrences
+   * A window of `lengthMs` that opens at each occurrence's `startTime`, inside the availability period. The length is
+   * on the clock, not elapsed: a 24 h window from midnight ends at the next midnight, across a DST change too. Occurrences
    * are every `every` days, or every `every` weeks on `weekdays` (0 = Mon). `anchor` is the first occurrence's date.
    */
   | {
@@ -55,6 +56,15 @@ export const minutesOf = (t: TimeStr) => {
 };
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/** A local date and time read as if it were UTC: differences between two are on the clock, with no DST hour. */
+const wall = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes());
+/** The local time `ms` later on the clock: 24 h from midnight is the next midnight, whatever DST does that day. */
+export const addWall = (d: Date, ms: number) => {
+  const u = new Date(wall(d) + ms);
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes());
+};
+/** How far apart two local times are on the clock. */
+export const wallMs = (a: Date, b: Date) => wall(b) - wall(a);
 export const dateStr = (d: Date): DateStr =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Monday-based weekday: 0 = Mon ... 6 = Sun. */
@@ -100,7 +110,7 @@ export function windowsIn(r: Recurrence, from: Date, to: Date): Span[] {
   for (let day = startOfDay(first); +day <= +to; day = addDays(day, 1)) {
     if (!occurs(r, anchor, day)) continue;
     const start = atTime(dateStr(day), r.startTime);
-    const w = { start, end: new Date(+start + r.lengthMs) };
+    const w = { start, end: addWall(start, r.lengthMs) };
     // Recurring windows are limited to the availability period.
     const inPeriod = { start: new Date(Math.max(+w.start, +r.periodStart)), end: new Date(Math.min(+w.end, +periodEnd)) };
     if (+inPeriod.end <= +inPeriod.start) continue;
@@ -108,6 +118,19 @@ export function windowsIn(r: Recurrence, from: Date, to: Date): Span[] {
     if (c) out.push(c);
   }
   return merge(out);
+}
+
+/**
+ * A window cut at each local midnight into one piece per day of `days`, as hours from that day's midnight (0 to 24).
+ * Hours are read off the clock, so on a DST day 09:00 is still at 9.
+ */
+export function splitByDay(w: Span, days: Date[]): { day: number; from: number; to: number }[] {
+  const hourOf = (t: number, d: Date) => (t === +addDays(d, 1) ? 24 : wallMs(d, new Date(t)) / 3_600_000);
+  return days.flatMap((d, day) => {
+    const s = Math.max(+w.start, +d);
+    const t = Math.min(+w.end, +addDays(d, 1));
+    return t > s ? [{ day, from: hourOf(s, d), to: hourOf(t, d) }] : [];
+  });
 }
 
 function occurs(r: Extract<Recurrence, { kind: 'recurring' }>, anchor: Date, day: Date): boolean {

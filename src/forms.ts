@@ -1,6 +1,6 @@
 // What each iteration's form holds, and the schedule it saves. Defaults are the values the Figma frames show
 // (Wed 16 Dec 2026 07:30 to Sun 27 Dec 2026, Mon and Thu). Validation returns the words the modal shows.
-import { DAY_MS, addDays, atTime, clockLengthMs, dateStr, minutesOf, type DateStr, type Recurrence, type TimeStr } from './model';
+import { DAY_MS, addDays, atTime, clockLengthMs, dateStr, minutesOf, wallMs, type DateStr, type Recurrence, type TimeStr } from './model';
 
 // ---- Iteration 3: a recurring window is a start and end time, so it can never pass 24 hours -------------------------
 
@@ -128,7 +128,7 @@ export function build4(f: Form4): { errors: string[]; recurrence: Recurrence | n
     if (errors.length) return { errors, recurrence: null };
     return {
       errors,
-      recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: [], anchor: f.fStartDate, startTime: f.fAllDay ? '00:00' : f.fStartTime, lengthMs: +fEnd - +fStart },
+      recurrence: { kind: 'recurring', periodStart: start, periodEnd: end, every, unit, weekdays: [], anchor: f.fStartDate, startTime: f.fAllDay ? '00:00' : f.fStartTime, lengthMs: wallMs(fStart, fEnd) },
     };
   }
   if (!f.weekdays.length) errors.push('Choose at least one day for the window to start on.');

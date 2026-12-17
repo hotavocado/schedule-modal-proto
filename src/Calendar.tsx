@@ -4,7 +4,7 @@
 import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
-import { DAY_MS, WEEKDAYS, addDays, windowsIn, type ScheduleEvent } from './model';
+import { WEEKDAYS, addDays, splitByDay, windowsIn, type ScheduleEvent } from './model';
 
 const HOUR_PX = 28;
 const COLORS = [
@@ -28,17 +28,9 @@ export function Calendar({ week, onWeek, events, onOpen }: { week: Date; onWeek:
   const end = addDays(week, 7);
   // Each event's windows this week, split at midnight into one piece per day.
   const pieces = events.flatMap((e, lane) =>
-    windowsIn(e.recurrence, week, end).flatMap((w) => {
-      const out: { e: ScheduleEvent; lane: number; day: number; top: number; height: number; label: string; whole: { start: Date; end: Date } }[] = [];
-      for (let d = 0; d < 7; d++) {
-        const ds = +days[d];
-        const s = Math.max(+w.start, ds);
-        const t = Math.min(+w.end, ds + DAY_MS);
-        if (t <= s) continue;
-        out.push({ e, lane, day: d, top: ((s - ds) / 3_600_000) * HOUR_PX, height: ((t - s) / 3_600_000) * HOUR_PX, label: windowLabel(w.start, w.end), whole: w });
-      }
-      return out;
-    }),
+    windowsIn(e.recurrence, week, end).flatMap((w) =>
+      splitByDay(w, days).map(({ day, from, to }) => ({ e, lane, day, top: from * HOUR_PX, height: (to - from) * HOUR_PX, label: windowLabel(w.start, w.end), whole: w })),
+    ),
   );
   const lanes = Math.max(1, events.length);
   const range = `${dayLabel(days[0])} – ${dayLabel(days[6])} ${days[6].getFullYear()}`;

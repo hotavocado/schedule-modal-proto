@@ -1,7 +1,9 @@
 // The window rules, on the frames' own example values (Wed 16 Dec 2026 to Sun 27 Dec 2026, Mon and Thu).
+// The DST cases need a zone that has DST; the dates below are New York's 2027 changes (14 Mar, 7 Nov).
+process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
 import { build3, build4, form3Default, form4Default } from './forms';
-import { weeklySummary, windowsIn, type Recurrence } from './model';
+import { addDays, splitByDay, weeklySummary, windowsIn, type Recurrence } from './model';
 
 const d = (day: number, h = 0, m = 0) => new Date(2026, 11, day, h, m);
 const spans = (r: Recurrence | null, from = d(14), to = d(28)) => windowsIn(r!, from, to).map((s) => [s.start.toString(), s.end.toString()]);
@@ -56,5 +58,30 @@ describe('Iteration 4', () => {
   it('the same weekly window under Iteration 3 cannot pass 24 hours: its longest is 07:30 to 07:30 next day', () => {
     const r = build3({ ...form3Default(), wEnd: '07:30' }).recurrence!;
     expect(r.kind === 'recurring' && r.lengthMs).toBe(24 * 3_600_000);
+  });
+});
+
+describe('across a DST change and a week boundary', () => {
+  const m = (month: number, day: number, h = 0, mm = 0) => new Date(2027, month - 1, day, h, mm);
+  it('a weekly all-day window on the spring-forward Sunday ends at midnight, not 01:00', () => {
+    const r = build3({ ...form3Default(), weekdays: [6], wAllDay: true, pStart: '2027-03-08', pEnd: '2027-03-21' }).recurrence!;
+    expect(spans(r, m(3, 8), m(3, 22))).toEqual([span(m(3, 14), m(3, 15)), span(m(3, 21), m(3, 22))]);
+  });
+  it('a window measured across the fall-back night keeps its clock length when it repeats (07:30 to 08:00 next day)', () => {
+    const r = build4({ ...form4Default(), repeat: '3 days', pStartDate: '2027-11-06', pEndDate: '2027-11-12', fStartDate: '2027-11-06', fEndDate: '2027-11-07' }).recurrence!;
+    expect(spans(r, m(11, 6), m(11, 13))).toEqual([span(m(11, 6, 7, 30), m(11, 7, 8)), span(m(11, 9, 7, 30), m(11, 10, 8)), span(m(11, 12, 7, 30), m(11, 12, 8))]);
+  });
+  it('the calendar cuts a window at each local midnight, and reads hours off the clock on a DST day', () => {
+    const days = [0, 1, 2].map((i) => addDays(m(3, 13), i));
+    expect(splitByDay({ start: m(3, 13, 22), end: m(3, 15, 2) }, days)).toEqual([
+      { day: 0, from: 22, to: 24 },
+      { day: 1, from: 0, to: 24 },
+      { day: 2, from: 0, to: 2 },
+    ]);
+    expect(splitByDay({ start: m(3, 14, 9), end: m(3, 14, 10) }, days)).toEqual([{ day: 1, from: 9, to: 10 }]);
+  });
+  it("a window that opened in the week before shows from Monday's midnight", () => {
+    const r = build4({ ...form4Default(), weekdays: [6], wStart: '22:00', daysAfter: 2, wEnd: '22:00' }).recurrence!;
+    expect(spans(r, d(21), d(28))).toEqual([span(d(21), d(22, 22))]);
   });
 });

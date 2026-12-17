@@ -1,6 +1,6 @@
 // The controls the Figma frames are made of, as MUI components under the builder's theme (src/theme): a two-way
 // segmented control, a switch, outlined fields (select, date, time, number) and day chips, on a grey card.
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Box, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import Check from '@mui/icons-material/Check';
 import CalendarToday from '@mui/icons-material/CalendarTodayOutlined';
@@ -97,17 +97,36 @@ export function SelectField({ label, value, options, onChange }: { label: string
 
 /**
  * A date or time shown the way the frames show it ("Wed, 16 Dec 2026", "05:00 (Next day)"), with the browser's own
- * picker underneath: a click on the field or its icon opens it.
+ * picker underneath: a click on the field or its icon opens it. Where the browser cannot open its picker from script,
+ * the field becomes the plain native input, so it can still be typed into and read by a screen reader.
  */
-function PickerField({ kind, label, shown, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; value: string; onChange: (v: string) => void; error?: boolean }) {
+const CAN_SHOW_PICKER = typeof HTMLInputElement !== 'undefined' && 'showPicker' in HTMLInputElement.prototype;
+
+function PickerField({ kind, label, shown, suffix, value, onChange, error }: { kind: 'date' | 'time'; label: string; shown: string; suffix?: string; value: string; onChange: (v: string) => void; error?: boolean }) {
   const native = useRef<HTMLInputElement>(null);
+  const [plain, setPlain] = useState(!CAN_SHOW_PICKER);
   const open = () => {
     try {
-      native.current?.showPicker?.();
+      native.current?.showPicker();
     } catch {
-      native.current?.focus();
+      setPlain(true);
     }
   };
+  if (plain) {
+    return (
+      <TextField
+        fullWidth
+        type={kind}
+        label={label}
+        value={value}
+        error={error}
+        helperText={suffix}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        sx={fieldSx}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+    );
+  }
   return (
     <Box sx={{ position: 'relative' }}>
       <TextField
@@ -149,7 +168,7 @@ export const DateField = ({ label, value, onChange, error }: { label: string; va
 );
 
 export const TimeField = ({ label, value, onChange, suffix, error }: { label: string; value: TimeStr; onChange: (v: TimeStr) => void; suffix?: string; error?: boolean }) => (
-  <PickerField kind="time" label={label} shown={suffix ? `${value} ${suffix}` : value} value={value} onChange={onChange} error={error} />
+  <PickerField kind="time" label={label} shown={suffix ? `${value} ${suffix}` : value} suffix={suffix} value={value} onChange={onChange} error={error} />
 );
 
 export function NumberField({ label, value, min, max, onChange, error }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; error?: boolean }) {
